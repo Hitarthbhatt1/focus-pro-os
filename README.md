@@ -1,4 +1,4 @@
-# Focus Study App - Ready to Run 🚀
+# Focus Study App - Ready to Run 🚀 CREATED BY HITARTH BHATT
 
 This application is a high-performance, AI-powered study assistant built with **React**, **Vite**, and **Tailwind CSS**. It includes a unified academic planner, habit tracker, and a voice-enabled AI assistant.
 
