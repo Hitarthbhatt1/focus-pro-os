@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+      </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Focus Pro</title>
+    <meta name="description" content="Focus Pro is a comprehensive student life operating system. It combines academic support, focus tools, financial management, health tracking, and community features into one privacy-first, offline-first ecosystem." />
+    <meta property="og:title" content="Focus Pro" />
+    <meta property="og:description" content="Focus Pro is a comprehensive student life operating system. It combines academic support, focus tools, financial management, health tracking, and community features into one privacy-first, offline-first ecosystem." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <link rel="apple-touch-icon" href="https://picsum.photos/seed/focus/192/192" />
+    <style>
+      body, html {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background-color: #0a0a0a;
+      }
+      #initial-loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        background-color: #0a0a0a;
+        color: white;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      .spinner {
+        width: 50px;
+        height: 50px;
+        border: 3px solid rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+        border-top-color: #fff;
+        animation: spin 1s ease-in-out infinite;
+        margin-bottom: 20px;
+      }
+      .loading-text {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        color: #888;
+      }
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="initial-loader">
+      <div class="spinner"></div>
+      <div class="loading-text">Loading Workspace</div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      const root = document.getElementById('root');
+      const removeLoader = () => {
+         const loader = document.getElementById('initial-loader');
+         if (loader) {
+            loader.remove();
+         }
+      };
+      if (root && root.children.length > 0) {
+         removeLoader();
+      } else {
+         const observer = new MutationObserver((mutations) => {
+            const root = document.getElementById('root');
+            if (root && root.children.length > 0) {
+               removeLoader();
+               observer.disconnect();
+            }
+         });
+         observer.observe(document.getElementById('root'), { childList: true });
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Focus Pro",
+  "description": "Focus Pro is a comprehensive student life operating system. It combines academic support, focus tools, financial management, health tracking, and community features into one privacy-first, offline-first ecosystem.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
