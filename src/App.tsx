@@ -898,7 +898,15 @@ function FocusApp({ currentUser }: { currentUser: any }) {
     return totalCredits === 0 ? '0.0' : (totalPoints / totalCredits).toFixed(2);
   };
 
-  const addTask = (title: string, status: TaskStatus, priority: TaskPriority, dueDate?: string, estimatedDuration?: number, subtasks?: {id: string; title: string; completed: boolean}[]) => {
+  const addTask = (
+    title: string,
+    status: TaskStatus,
+    priority: TaskPriority,
+    dueDate?: string,
+    estimatedDuration?: number,
+    subtasks?: { id: string; title: string; completed: boolean }[],
+    category?: 'Personal' | 'Academic' | 'Finance' | 'Other'
+  ) => {
     const newTask: Task = {
       id: Date.now().toString(),
       title,
@@ -907,7 +915,8 @@ function FocusApp({ currentUser }: { currentUser: any }) {
       date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
       dueDate,
       estimatedDuration,
-      subtasks
+      subtasks: subtasks && subtasks.length > 0 ? subtasks : [],
+      category
     };
     setTasks(prev => [newTask, ...prev]);
     setIsTaskModalOpen(false);

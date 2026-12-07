@@ -733,51 +733,144 @@ const Dashboard = ({
             {filteredTasks.length > 0 ? (
               filteredTasks.map((task) => {
                 const isDone = task.status === 'Completed';
+                const subtasks = task.subtasks || [];
+                const completedSubCount = subtasks.filter((s) => s.completed).length;
+
+                const priorityBorder =
+                  task.priority === 'High'
+                    ? 'border-l-4 border-l-rose-500 border-rose-500/25 hover:border-rose-500/50 bg-rose-500/[0.02]'
+                    : task.priority === 'Medium'
+                    ? 'border-l-4 border-l-amber-500 border-amber-500/25 hover:border-amber-500/50 bg-amber-500/[0.02]'
+                    : 'border-l-4 border-l-emerald-500 border-emerald-500/25 hover:border-emerald-500/50 bg-emerald-500/[0.02]';
+
+                const priorityBadge =
+                  task.priority === 'High'
+                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                    : task.priority === 'Medium'
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+
+                const priorityDot =
+                  task.priority === 'High'
+                    ? 'bg-rose-500'
+                    : task.priority === 'Medium'
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500';
+
                 return (
                   <div
                     key={task.id}
-                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-background/60 border border-border/70 hover:border-emerald-500/40 transition-all group"
+                    className={cn(
+                      'flex flex-col gap-2.5 p-3.5 rounded-xl bg-background/60 border transition-all group',
+                      priorityBorder,
+                      isDone && 'opacity-75'
+                    )}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <button
-                        onClick={() => cycleTaskStatus(task.id)}
-                        className={cn(
-                          'w-5 h-5 rounded-full flex items-center justify-center border transition-colors shrink-0',
-                          isDone
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : task.status === 'In progress'
-                            ? 'border-amber-500 text-amber-500'
-                            : 'border-muted-foreground/40 hover:border-emerald-500'
-                        )}
-                        title={`Current status: ${task.status}. Click to advance.`}
-                      >
-                        {isDone ? <CheckCircle2 size={13} /> : <Circle size={12} />}
-                      </button>
-                      <div className="min-w-0 flex-1">
-                        <p className={cn('text-sm font-bold truncate', isDone && 'line-through text-muted-foreground')}>
-                          {task.title}
-                        </p>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                          <span>{task.status}</span>
-                          <span>·</span>
-                          <span>{task.priority} Priority</span>
-                          {task.dueDate && (
-                            <>
-                              <span>·</span>
-                              <span className="tabular-nums">Due {new Date(task.dueDate).toLocaleDateString()}</span>
-                            </>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <button
+                          onClick={() => cycleTaskStatus(task.id)}
+                          className={cn(
+                            'w-5 h-5 rounded-full flex items-center justify-center border transition-colors shrink-0 mt-0.5',
+                            isDone
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : task.status === 'In progress'
+                              ? 'border-amber-500 text-amber-500'
+                              : 'border-muted-foreground/40 hover:border-emerald-500'
+                          )}
+                          title={`Current status: ${task.status}. Click to advance.`}
+                        >
+                          {isDone ? <CheckCircle2 size={13} /> : <Circle size={12} />}
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p
+                              className={cn(
+                                'text-sm font-bold truncate',
+                                isDone && 'line-through text-muted-foreground'
+                              )}
+                            >
+                              {task.title}
+                            </p>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase tracking-wider',
+                                priorityBadge
+                              )}
+                            >
+                              <span className={cn('w-1.5 h-1.5 rounded-full', priorityDot)} />
+                              {task.priority}
+                            </span>
+                            {subtasks.length > 0 && (
+                              <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
+                                {completedSubCount}/{subtasks.length} steps
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1 flex-wrap">
+                            <span>{task.status}</span>
+                            {task.dueDate && (
+                              <>
+                                <span>·</span>
+                                <span className="tabular-nums">
+                                  Due {new Date(task.dueDate).toLocaleDateString()}
+                                </span>
+                              </>
+                            )}
+                          </div>
+
+                          {/* Nested Subtasks on Dashboard */}
+                          {subtasks.length > 0 && (
+                            <div className="mt-2.5 pl-2 border-l-2 border-border/60 space-y-1.5">
+                              {subtasks.map((sub) => (
+                                <button
+                                  key={sub.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (updateTask) {
+                                      const updatedSubs = subtasks.map((s) =>
+                                        s.id === sub.id ? { ...s, completed: !s.completed } : s
+                                      );
+                                      updateTask({ ...task, subtasks: updatedSubs });
+                                    }
+                                  }}
+                                  className="flex items-center gap-2 text-left w-full group/sub py-0.5"
+                                >
+                                  <span
+                                    className={cn(
+                                      'w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors shrink-0',
+                                      sub.completed
+                                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                                        : 'border-muted-foreground/40 bg-background group-hover/sub:border-emerald-500'
+                                    )}
+                                  >
+                                    {sub.completed && <Check size={9} className="text-white" />}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'text-xs font-medium truncate',
+                                      sub.completed
+                                        ? 'line-through text-muted-foreground opacity-70'
+                                        : 'text-foreground'
+                                    )}
+                                  >
+                                    {sub.title}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </div>
                       </div>
-                    </div>
 
-                    <button
-                      onClick={() => deleteTask(task.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1.5 text-muted-foreground hover:text-rose-500 transition-opacity"
-                      title="Delete task"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                      <button
+                        onClick={() => deleteTask(task.id)}
+                        className="opacity-0 group-hover:opacity-100 p-1.5 text-muted-foreground hover:text-rose-500 transition-opacity shrink-0"
+                        title="Delete task"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   </div>
                 );
               })
