@@ -905,7 +905,8 @@ function FocusApp({ currentUser }: { currentUser: any }) {
     dueDate?: string,
     estimatedDuration?: number,
     subtasks?: { id: string; title: string; completed: boolean }[],
-    category?: 'Personal' | 'Academic' | 'Finance' | 'Other'
+    category?: string,
+    subCategory?: string
   ) => {
     const newTask: Task = {
       id: Date.now().toString(),
@@ -916,7 +917,9 @@ function FocusApp({ currentUser }: { currentUser: any }) {
       dueDate,
       estimatedDuration,
       subtasks: subtasks && subtasks.length > 0 ? subtasks : [],
-      category
+      category: category || 'Academic',
+      subCategory: subCategory?.trim() || undefined,
+      xpReward: priority === 'High' ? 200 : priority === 'Medium' ? 120 : 80
     };
     setTasks(prev => [newTask, ...prev]);
     setIsTaskModalOpen(false);

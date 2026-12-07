@@ -2,6 +2,9 @@ export type TaskStatus = 'Not started' | 'In progress' | 'Urgent' | 'Completed';
 
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
+export type DefaultTaskCategory = 'Personal' | 'Academic' | 'Finance' | 'Other';
+export type TaskCategory = DefaultTaskCategory | string;
+
 export interface Task {
   id: string;
   title: string;
@@ -11,7 +14,9 @@ export interface Task {
   dueDate?: string;
   estimatedDuration?: number; // in minutes
   subtasks?: { id: string; title: string; completed: boolean }[];
-  category?: "Personal" | "Academic" | "Finance" | "Other";
+  category?: TaskCategory;
+  subCategory?: string;
+  xpReward?: number;
 }
 
 export interface Habit {
