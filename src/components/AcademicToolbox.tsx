@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Book, 
@@ -19,7 +19,14 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
-  Bookmark
+  Brain,
+  Calculator,
+  Mic,
+  MicOff,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Trophy
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Input } from './ui/input';
@@ -28,6 +35,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Badge } from './ui/badge';
 import { toast } from 'sonner';
 import SyllabusAnalyzer from './SyllabusAnalyzer';
+import {
+  generatePracticeQuiz,
+  PracticeQuestion,
+  evaluateFeynmanExplanation,
+  FeynmanEvaluation,
+  polishAcademicWriting,
+  WritingPolishResult
+} from '../services/geminiService';
 
 const SNIPPETS = [
   { lang: 'Python', title: 'File Handling & Context', code: 'with open("data.txt", "r", encoding="utf-8") as f:\n    lines = [line.strip() for line in f if line.strip()]' },
@@ -68,9 +83,9 @@ export default function AcademicToolbox({
   onAddExam, 
   subjects 
 }: { 
-  onAddAssignment: (a: any) => void, 
-  onAddExam: (title: string, subjectId: string, date: string) => void,
-  subjects: any[]
+  onAddAssignment: (a: any) => void;
+  onAddExam: (title: string, subjectId: string, date: string) => void;
+  subjects: any[];
 }) {
   // Active Recall States
   const [cardIndex, setCardIndex] = useState(0);
@@ -78,13 +93,36 @@ export default function AcademicToolbox({
   const [reviewedCount, setReviewedCount] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
 
+  // AI Quiz Simulator States
+  const [quizTopic, setQuizTopic] = useState('Data Structures & Algorithms');
+  const [quizDifficulty, setQuizDifficulty] = useState<'Easy' | 'Medium' | 'Hard'>('Medium');
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+  const [quizQuestions, setQuizQuestions] = useState<PracticeQuestion[]>([]);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+
+  // Feynman Concept Coach States
+  const [feynmanConcept, setFeynmanConcept] = useState('Dynamic Programming');
+  const [feynmanExplanation, setFeynmanExplanation] = useState('');
+  const [isEvaluatingFeynman, setIsEvaluatingFeynman] = useState(false);
+  const [feynmanResult, setFeynmanResult] = useState<FeynmanEvaluation | null>(null);
+  const [isDictatingFeynman, setIsDictatingFeynman] = useState(false);
+  const feynmanRecognitionRef = useRef<any>(null);
+
+  // Final Grade What-If Calculator States
+  const [currentGrade, setCurrentGrade] = useState('84');
+  const [targetGrade, setTargetGrade] = useState('90');
+  const [finalWeight, setFinalWeight] = useState('30');
+
   // Glossary / Dictionary States
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   // Grammar & Writing States
   const [grammarText, setGrammarText] = useState('');
-  const [grammarIssues, setGrammarIssues] = useState<{ original: string, suggested: string, reason: string }[]>([]);
+  const [grammarIssues, setGrammarIssues] = useState<{ original: string; suggested: string; reason: string }[]>([]);
+  const [isPolishingWriting, setIsPolishingWriting] = useState(false);
+  const [polishResult, setPolishResult] = useState<WritingPolishResult | null>(null);
 
   // Citation Formatter States
   const [citationAuthor, setCitationAuthor] = useState('');
@@ -100,8 +138,96 @@ export default function AcademicToolbox({
     if (isCorrect) setCorrectCount(prev => prev + 1);
     setIsAnswerRevealed(false);
     setCardIndex(prev => (prev + 1) % ACTIVE_RECALL_DECKS.length);
-    toast.success(isCorrect ? "Great recall! +10 XP" : "Reviewed. You'll master this soon!");
+    toast.success(isCorrect ? 'Great recall! +10 XP' : "Reviewed. You'll master this soon!");
   };
+
+  const handleGenerateQuiz = async (topicOverride?: string) => {
+    const topicToUse = (topicOverride || quizTopic).trim();
+    if (!topicToUse) {
+      toast.error('Please enter a subject or topic for your quiz.');
+      return;
+    }
+    setIsGeneratingQuiz(true);
+    setQuizSubmitted(false);
+    setSelectedAnswers({});
+    try {
+      const questions = await generatePracticeQuiz(topicToUse, quizDifficulty);
+      setQuizQuestions(questions);
+      toast.success(`Generated 5-question ${quizDifficulty} exam on ${topicToUse}!`);
+    } catch {
+      toast.error('Could not generate quiz. Please try again.');
+    } finally {
+      setIsGeneratingQuiz(false);
+    }
+  };
+
+  const handleSubmitQuiz = () => {
+    if (Object.keys(selectedAnswers).length < quizQuestions.length) {
+      toast.info('Please answer all 5 questions before submitting!');
+      return;
+    }
+    setQuizSubmitted(true);
+    const score = quizQuestions.filter(q => selectedAnswers[q.id] === q.correctIndex).length;
+    toast.success(`Exam Scored: ${score}/${quizQuestions.length} (${Math.round((score / quizQuestions.length) * 100)}%)! +${score * 30} XP`);
+  };
+
+  const toggleFeynmanVoice = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast.info('Voice dictation is not supported in this browser. Type your explanation below!');
+      return;
+    }
+    if (isDictatingFeynman && feynmanRecognitionRef.current) {
+      feynmanRecognitionRef.current.stop();
+      setIsDictatingFeynman(false);
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript;
+      if (transcript) {
+        setFeynmanExplanation(prev => (prev ? `${prev} ${transcript}` : transcript));
+      }
+      setIsDictatingFeynman(false);
+    };
+    recognition.onerror = () => setIsDictatingFeynman(false);
+    recognition.onend = () => setIsDictatingFeynman(false);
+    feynmanRecognitionRef.current = recognition;
+    recognition.start();
+    setIsDictatingFeynman(true);
+    toast.info('Speak your explanation out loud as if teaching a classmate...');
+  };
+
+  const handleEvaluateFeynman = async () => {
+    if (!feynmanConcept.trim() || !feynmanExplanation.trim()) {
+      toast.error('Enter both the concept name and your plain-language explanation.');
+      return;
+    }
+    setIsEvaluatingFeynman(true);
+    try {
+      const res = await evaluateFeynmanExplanation(feynmanConcept, feynmanExplanation);
+      setFeynmanResult(res);
+      toast.success(`Feynman Mastery Evaluated: ${res.score}/100!`);
+    } catch {
+      toast.error('Evaluation failed. Please try again.');
+    } finally {
+      setIsEvaluatingFeynman(false);
+    }
+  };
+
+  const calculateRequiredFinalScore = () => {
+    const curr = parseFloat(currentGrade) || 0;
+    const target = parseFloat(targetGrade) || 0;
+    const weight = (parseFloat(finalWeight) || 0) / 100;
+    if (weight <= 0 || weight >= 1) return null;
+    const required = (target - curr * (1 - weight)) / weight;
+    return Number(required.toFixed(1));
+  };
+
+  const requiredFinal = calculateRequiredFinalScore();
 
   const filteredGlossary = GLOSSARY_ITEMS.filter(item => {
     const matchesSearch = item.term.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -111,7 +237,7 @@ export default function AcademicToolbox({
   });
 
   const checkGrammar = () => {
-    const issues: { original: string, suggested: string, reason: string }[] = [];
+    const issues: { original: string; suggested: string; reason: string }[] = [];
     const text = grammarText;
 
     if (/\b(i)\b/.test(text)) {
@@ -135,13 +261,30 @@ export default function AcademicToolbox({
 
     setGrammarIssues(issues);
     if (issues.length === 0 && text.trim().length > 10) {
-      toast.success("Writing analysis complete: No common mistakes detected!");
+      toast.success('Writing analysis complete: No common mistakes detected!');
+    }
+  };
+
+  const handleAIPolishWriting = async () => {
+    if (!grammarText.trim() || grammarText.trim().length < 15) {
+      toast.error('Please enter at least a sentence or paragraph to polish.');
+      return;
+    }
+    setIsPolishingWriting(true);
+    try {
+      const res = await polishAcademicWriting(grammarText);
+      setPolishResult(res);
+      toast.success(`Academic Polish Complete! Clarity Score: ${res.clarityScore}/100`);
+    } catch {
+      toast.error('Failed to polish writing.');
+    } finally {
+      setIsPolishingWriting(false);
     }
   };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    toast.success("Copied to clipboard!");
+    toast.success('Copied to clipboard!');
   };
 
   const generateCitation = () => {
@@ -170,16 +313,36 @@ export default function AcademicToolbox({
         <h2 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3">
           Academic Toolbox <BookOpen className="text-primary" size={28} />
         </h2>
-        <p className="text-muted-foreground font-medium italic">
-          Offline study aids, active recall engines, citation generators, and quick reference tools.
+        <p className="text-muted-foreground font-medium">
+          AI Mock Exam Simulator, Feynman Mastery Coach, Final Grade Calculator, Syllabus Parser, and Reference Suite.
         </p>
       </div>
 
-      <Tabs defaultValue="recall" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-6 rounded-2xl bg-muted/40 p-1.5 h-auto gap-1">
+      <Tabs defaultValue="quiz" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 rounded-2xl bg-muted/40 p-1.5 h-auto gap-1">
+          <TabsTrigger value="quiz" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
+            <Trophy size={14} className="mr-1.5 text-amber-500" />
+            AI Exam Quiz
+          </TabsTrigger>
+          <TabsTrigger value="feynman" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
+            <Brain size={14} className="mr-1.5 text-rose-500" />
+            Feynman Coach
+          </TabsTrigger>
+          <TabsTrigger value="grade-calc" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
+            <Calculator size={14} className="mr-1.5 text-cyan-500" />
+            Grade Target
+          </TabsTrigger>
           <TabsTrigger value="recall" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
-            <Zap size={14} className="mr-1.5 text-amber-500" />
+            <Zap size={14} className="mr-1.5 text-orange-500" />
             Active Recall
+          </TabsTrigger>
+          <TabsTrigger value="syllabus" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
+            <FileSearch size={14} className="mr-1.5 text-pink-500" />
+            Syllabus AI
+          </TabsTrigger>
+          <TabsTrigger value="grammar" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
+            <CheckCheck size={14} className="mr-1.5 text-emerald-500" />
+            AI Writing
           </TabsTrigger>
           <TabsTrigger value="glossary" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
             <Book size={14} className="mr-1.5 text-blue-500" />
@@ -189,21 +352,448 @@ export default function AcademicToolbox({
             <Quote size={14} className="mr-1.5 text-purple-500" />
             Citation
           </TabsTrigger>
-          <TabsTrigger value="grammar" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
-            <CheckCheck size={14} className="mr-1.5 text-emerald-500" />
-            Proofreader
-          </TabsTrigger>
           <TabsTrigger value="coding" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
             <Code size={14} className="mr-1.5 text-indigo-500" />
             Code Cheats
           </TabsTrigger>
-          <TabsTrigger value="syllabus" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
-            <FileSearch size={14} className="mr-1.5 text-pink-500" />
-            Syllabus
-          </TabsTrigger>
         </TabsList>
 
-        {/* 1. ACTIVE RECALL ENGINE */}
+        {/* NEW 1. AI MOCK EXAM & PRACTICE QUIZ SIMULATOR */}
+        <TabsContent value="quiz" className="mt-6 space-y-6">
+          <Card className="border-border/60 bg-card/60 backdrop-blur-md shadow-xl rounded-3xl p-6 md:p-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border/40">
+              <div>
+                <Badge variant="outline" className="text-xs font-bold text-amber-500 border-amber-500/30 mb-2">
+                  Gemini 4 Hydrogen Exam Engine
+                </Badge>
+                <CardTitle className="text-2xl font-black tracking-tight">AI Practice Exam & Quiz Simulator</CardTitle>
+                <CardDescription>
+                  Generate custom 5-question multiple-choice practice exams for any university course or topic with instant grading.
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                {(['Easy', 'Medium', 'Hard'] as const).map(level => (
+                  <Button
+                    key={level}
+                    variant={quizDifficulty === level ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setQuizDifficulty(level)}
+                    className="rounded-xl text-xs font-bold"
+                  >
+                    {level}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Input
+                  value={quizTopic}
+                  onChange={(e) => setQuizTopic(e.target.value)}
+                  placeholder="Enter any topic (e.g., Calculus Derivatives, Operating Systems, Organic Chemistry)..."
+                  className="rounded-2xl h-12 text-sm flex-1 bg-background/60"
+                />
+                <Button
+                  onClick={() => handleGenerateQuiz()}
+                  disabled={isGeneratingQuiz}
+                  className="rounded-2xl h-12 px-6 font-black bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg"
+                >
+                  {isGeneratingQuiz ? (
+                    <>
+                      <Loader2 size={16} className="mr-2 animate-spin" /> Generating Exam...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={16} className="mr-2" /> Generate 5-Question Quiz
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {/* Quick Topic Pills */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-muted-foreground mr-1">Quick Topics:</span>
+                {[
+                  'Data Structures & Algorithms',
+                  'Calculus & Integration',
+                  'Thermodynamics & Physics',
+                  'Molecular Biology & Genetics',
+                  'Database Systems & SQL',
+                  ...(subjects || []).map((s: any) => s.name)
+                ]
+                  .slice(0, 6)
+                  .map((t, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setQuizTopic(t);
+                        handleGenerateQuiz(t);
+                      }}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-muted/60 hover:bg-primary/15 hover:text-primary border border-border/50 transition-all"
+                    >
+                      {t}
+                    </button>
+                  ))}
+              </div>
+            </div>
+
+            {quizQuestions.length > 0 && (
+              <div className="mt-8 space-y-6">
+                {quizSubmitted && (
+                  <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-3 rounded-2xl bg-emerald-500 text-white">
+                        <Award size={24} />
+                      </div>
+                      <div>
+                        <h4 className="text-lg font-black">
+                          Final Score: {quizQuestions.filter(q => selectedAnswers[q.id] === q.correctIndex).length} / {quizQuestions.length} (
+                          {Math.round(
+                            (quizQuestions.filter(q => selectedAnswers[q.id] === q.correctIndex).length / quizQuestions.length) * 100
+                          )}
+                          %)
+                        </h4>
+                        <p className="text-xs text-muted-foreground">
+                          Review the detailed explanations below to lock in any missed concepts.
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={() => handleGenerateQuiz()}
+                      className="rounded-xl font-bold text-xs"
+                    >
+                      <RotateCw size={14} className="mr-1.5" /> New Practice Set
+                    </Button>
+                  </div>
+                )}
+
+                <div className="space-y-5">
+                  {quizQuestions.map((q, qIdx) => {
+                    const userChoice = selectedAnswers[q.id];
+                    const isCorrect = userChoice === q.correctIndex;
+                    return (
+                      <div
+                        key={q.id}
+                        className="p-5 rounded-2xl bg-background/70 border border-border/60 space-y-4 shadow-sm"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <h4 className="font-bold text-base leading-snug">
+                            <span className="text-primary font-black mr-2">Q{qIdx + 1}.</span>
+                            {q.question}
+                          </h4>
+                          {quizSubmitted && (
+                            <Badge
+                              variant={isCorrect ? 'default' : 'destructive'}
+                              className={isCorrect ? 'bg-emerald-600 text-white shrink-0' : 'shrink-0'}
+                            >
+                              {isCorrect ? 'Correct' : 'Missed'}
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                          {q.options.map((opt, optIdx) => {
+                            const isSelected = userChoice === optIdx;
+                            const isRightOption = q.correctIndex === optIdx;
+
+                            let optionStyle = 'bg-muted/30 border-border/50 hover:border-primary/40';
+                            if (!quizSubmitted && isSelected) {
+                              optionStyle = 'bg-primary/15 border-primary text-primary font-bold';
+                            } else if (quizSubmitted) {
+                              if (isRightOption) {
+                                optionStyle = 'bg-emerald-500/15 border-emerald-500 text-emerald-500 font-bold';
+                              } else if (isSelected && !isRightOption) {
+                                optionStyle = 'bg-rose-500/15 border-rose-500 text-rose-500 font-bold';
+                              }
+                            }
+
+                            return (
+                              <button
+                                key={optIdx}
+                                type="button"
+                                disabled={quizSubmitted}
+                                onClick={() => setSelectedAnswers(prev => ({ ...prev, [q.id]: optIdx }))}
+                                className={`p-3.5 rounded-xl border text-left text-sm transition-all flex items-center justify-between gap-2 ${optionStyle}`}
+                              >
+                                <span>
+                                  <strong className="mr-2">{String.fromCharCode(65 + optIdx)}.</strong>
+                                  {opt}
+                                </span>
+                                {quizSubmitted && isRightOption && <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />}
+                                {quizSubmitted && isSelected && !isRightOption && <XCircle size={16} className="text-rose-500 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {quizSubmitted && (
+                          <div className="p-3.5 rounded-xl bg-muted/40 border border-border/40 text-xs leading-relaxed text-muted-foreground">
+                            <strong className="text-foreground">Professor Explanation: </strong>
+                            {q.explanation}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {!quizSubmitted && (
+                  <div className="flex justify-end">
+                    <Button
+                      onClick={handleSubmitQuiz}
+                      className="rounded-2xl h-12 px-8 font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg"
+                    >
+                      <Check size={16} className="mr-2" /> Grade Practice Exam
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        </TabsContent>
+
+        {/* NEW 2. FEYNMAN CONCEPT MASTERY COACH */}
+        <TabsContent value="feynman" className="mt-6">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <Card className="lg:col-span-3 border-border/60 bg-card/60 backdrop-blur-md shadow-xl rounded-3xl p-6 md:p-8 space-y-5">
+              <div>
+                <Badge variant="outline" className="text-xs font-bold text-rose-500 border-rose-500/30 mb-2">
+                  Cognitive Science Active Learning
+                </Badge>
+                <CardTitle className="text-2xl font-black tracking-tight">Feynman Technique Mastery Coach</CardTitle>
+                <CardDescription>
+                  "If you can't explain it simply, you don't understand it well enough." Type or speak your explanation of a concept, and AI will detect your blind spots.
+                </CardDescription>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    1. Concept You Are Studying
+                  </label>
+                  <Input
+                    value={feynmanConcept}
+                    onChange={(e) => setFeynmanConcept(e.target.value)}
+                    placeholder="e.g., Backpropagation, Second Law of Thermodynamics, Mitosis..."
+                    className="rounded-2xl h-11 bg-background/60"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      2. Explain It in Plain Words (As if teaching a beginner)
+                    </label>
+                    <Button
+                      type="button"
+                      variant={isDictatingFeynman ? 'destructive' : 'outline'}
+                      size="sm"
+                      onClick={toggleFeynmanVoice}
+                      className="rounded-xl text-xs font-bold h-8"
+                    >
+                      {isDictatingFeynman ? (
+                        <>
+                          <MicOff size={13} className="mr-1.5 animate-pulse" /> Stop Voice
+                        </>
+                      ) : (
+                        <>
+                          <Mic size={13} className="mr-1.5" /> Dictate by Voice
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <textarea
+                    value={feynmanExplanation}
+                    onChange={(e) => setFeynmanExplanation(e.target.value)}
+                    placeholder="Explain how it works from scratch without copying textbook definitions. Include why it happens and a simple example..."
+                    className="w-full h-40 p-4 rounded-2xl bg-background/60 border border-border/60 focus:border-primary/50 outline-none resize-none text-sm leading-relaxed"
+                  />
+                </div>
+
+                <Button
+                  onClick={handleEvaluateFeynman}
+                  disabled={isEvaluatingFeynman}
+                  className="w-full rounded-2xl h-12 font-black bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg"
+                >
+                  {isEvaluatingFeynman ? (
+                    <>
+                      <Loader2 size={16} className="mr-2 animate-spin" /> Evaluating Conceptual Depth...
+                    </>
+                  ) : (
+                    <>
+                      <Brain size={16} className="mr-2" /> Evaluate My Understanding
+                    </>
+                  )}
+                </Button>
+              </div>
+            </Card>
+
+            <Card className="lg:col-span-2 border-border/60 bg-card/60 backdrop-blur-md shadow-xl rounded-3xl p-6 md:p-8 flex flex-col justify-between">
+              {feynmanResult ? (
+                <div className="space-y-5">
+                  <div className="flex items-center justify-between border-b border-border/40 pb-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Mastery Score</p>
+                      <h4 className="text-lg font-black text-foreground">{feynmanResult.verdict}</h4>
+                    </div>
+                    <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center text-2xl font-black text-primary">
+                      {feynmanResult.score}%
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-black uppercase tracking-wider text-emerald-500">What You Nailed</p>
+                    <ul className="space-y-1.5">
+                      {feynmanResult.strengths.map((s, i) => (
+                        <li key={i} className="text-xs leading-relaxed flex items-start gap-2">
+                          <CheckCircle2 size={14} className="text-emerald-500 shrink-0 mt-0.5" />
+                          <span>{s}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-black uppercase tracking-wider text-amber-500">Blind Spots to Clarify</p>
+                    <ul className="space-y-1.5">
+                      {feynmanResult.gaps.map((g, i) => (
+                        <li key={i} className="text-xs leading-relaxed flex items-start gap-2">
+                          <Sparkles size={14} className="text-amber-500 shrink-0 mt-0.5" />
+                          <span>{g}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-muted/40 border border-border/50 space-y-1.5">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-primary">
+                      Crystal-Clear Analogy & Synthesis
+                    </p>
+                    <p className="text-xs leading-relaxed text-foreground">{feynmanResult.refinedExplanation}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="my-auto text-center space-y-3 py-12 text-muted-foreground">
+                  <Brain size={42} className="mx-auto text-primary/40" />
+                  <h4 className="font-bold text-foreground text-base">Ready to Test Your Intuition</h4>
+                  <p className="text-xs leading-relaxed max-w-xs mx-auto">
+                    Submit your explanation on the left to receive a 0–100% Mastery Score, blind-spot detection, and a refined analogy.
+                  </p>
+                </div>
+              )}
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* NEW 3. WHAT-IF FINAL GRADE & TARGET CALCULATOR */}
+        <TabsContent value="grade-calc" className="mt-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2 border-border/60 bg-card/60 backdrop-blur-md shadow-xl rounded-3xl p-6 md:p-8 space-y-6">
+              <div>
+                <Badge variant="outline" className="text-xs font-bold text-cyan-500 border-cyan-500/30 mb-2">
+                  Exam Target Forecaster
+                </Badge>
+                <CardTitle className="text-2xl font-black tracking-tight">What-If Final Exam Grade Calculator</CardTitle>
+                <CardDescription>
+                  Find out the exact score you need on your final exam to lock in your target course grade.
+                </CardDescription>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Current Grade (%)
+                  </label>
+                  <Input
+                    type="number"
+                    value={currentGrade}
+                    onChange={(e) => setCurrentGrade(e.target.value)}
+                    className="rounded-2xl h-12 text-lg font-black"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Target Course Grade (%)
+                  </label>
+                  <Input
+                    type="number"
+                    value={targetGrade}
+                    onChange={(e) => setTargetGrade(e.target.value)}
+                    className="rounded-2xl h-12 text-lg font-black"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Final Exam Weight (%)
+                  </label>
+                  <Input
+                    type="number"
+                    value={finalWeight}
+                    onChange={(e) => setFinalWeight(e.target.value)}
+                    className="rounded-2xl h-12 text-lg font-black"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { label: 'Target A (93%)', val: '93' },
+                  { label: 'Target A- (90%)', val: '90' },
+                  { label: 'Target B+ (87%)', val: '87' },
+                  { label: 'Target B (83%)', val: '83' },
+                  { label: 'Target C (73%)', val: '73' }
+                ].map(preset => (
+                  <Button
+                    key={preset.val}
+                    variant={targetGrade === preset.val ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setTargetGrade(preset.val)}
+                    className="rounded-xl text-xs font-bold"
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="border-border/60 bg-card/60 backdrop-blur-md shadow-xl rounded-3xl p-6 md:p-8 flex flex-col justify-center items-center text-center">
+              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground mb-2">
+                Required Final Exam Score
+              </p>
+              <div className="text-5xl font-black text-primary my-2">
+                {requiredFinal !== null ? `${requiredFinal}%` : '—'}
+              </div>
+              {requiredFinal !== null && (
+                <Badge
+                  variant="outline"
+                  className={
+                    requiredFinal > 100
+                      ? 'text-rose-500 border-rose-500/30 mt-2'
+                      : requiredFinal <= 75
+                      ? 'text-emerald-500 border-emerald-500/30 mt-2'
+                      : 'text-amber-500 border-amber-500/30 mt-2'
+                  }
+                >
+                  {requiredFinal > 100
+                    ? 'Requires Extra Credit (>100%)'
+                    : requiredFinal <= 0
+                    ? 'Target Already Secured!'
+                    : requiredFinal <= 80
+                    ? 'Highly Achievable Target'
+                    : 'High-Focus Sprint Required'}
+                </Badge>
+              )}
+              <p className="text-xs text-muted-foreground mt-4 leading-relaxed">
+                Formula: (Target − Current × (1 − Weight)) ÷ Weight
+              </p>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* 4. ACTIVE RECALL ENGINE */}
         <TabsContent value="recall" className="mt-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
@@ -308,7 +898,130 @@ export default function AcademicToolbox({
           </div>
         </TabsContent>
 
-        {/* 2. ACADEMIC GLOSSARY */}
+        {/* 5. SYLLABUS ANALYZER */}
+        <TabsContent value="syllabus" className="mt-6">
+          <SyllabusAnalyzer 
+            onAddAssignment={onAddAssignment}
+            onAddExam={onAddExam}
+            subjects={subjects}
+          />
+        </TabsContent>
+
+        {/* 6. ESSAY PROOFREADER & AI WRITING POLISH */}
+        <TabsContent value="grammar" className="mt-6">
+          <Card className="border-border/60 bg-card/60 backdrop-blur-md rounded-3xl p-6 md:p-8 shadow-md">
+            <CardHeader className="p-0 pb-6">
+              <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
+                <Type size={20} className="text-emerald-500" /> AI Academic Writing Editor & Proofreader
+              </CardTitle>
+              <CardDescription>
+                Scan essays for grammatical slips or use Gemini AI to elevate your thesis clarity and academic tone.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0 space-y-4">
+              <textarea
+                className="w-full h-[200px] p-4 rounded-2xl bg-muted/20 border border-border/50 focus:border-primary/50 outline-none resize-none text-sm leading-relaxed"
+                placeholder="Paste your essay paragraph, thesis statement, or lab report abstract here..."
+                value={grammarText}
+                onChange={(e) => setGrammarText(e.target.value)}
+              />
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                <div className="flex gap-4 text-xs font-bold text-muted-foreground">
+                  <span>{grammarText.trim() ? grammarText.trim().split(/\s+/).length : 0} Words</span>
+                  <span>{grammarText.length} Characters</span>
+                  <span>~{Math.max(1, Math.ceil((grammarText.trim().split(/\s+/).length || 1) / 200))} min read</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={checkGrammar} className="rounded-2xl px-5 font-bold">
+                    Quick Grammar Scan
+                  </Button>
+                  <Button
+                    onClick={handleAIPolishWriting}
+                    disabled={isPolishingWriting}
+                    className="rounded-2xl px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  >
+                    {isPolishingWriting ? (
+                      <>
+                        <Loader2 size={15} className="mr-2 animate-spin" /> Polishing...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={15} className="mr-2" /> AI Academic Polish
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {polishResult && (
+                <div className="mt-4 p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-emerald-600 text-white font-bold">
+                        Clarity Score: {polishResult.clarityScore}/100
+                      </Badge>
+                      <span className="text-xs font-bold text-muted-foreground">AI Elevated Rewrite</span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setGrammarText(polishResult.polishedText);
+                        toast.success('Applied polished rewrite!');
+                      }}
+                      className="rounded-xl text-xs font-bold"
+                    >
+                      Replace With Polished Text
+                    </Button>
+                  </div>
+                  <p className="p-4 rounded-xl bg-background/80 border border-border/50 text-sm leading-relaxed">
+                    {polishResult.polishedText}
+                  </p>
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Key Editorial Enhancements:</p>
+                    <ul className="space-y-1">
+                      {polishResult.improvements.map((imp, idx) => (
+                        <li key={idx} className="text-xs text-muted-foreground flex items-center gap-2">
+                          <Check size={13} className="text-emerald-500" /> {imp}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              {grammarIssues.length > 0 && (
+                <div className="mt-4 p-5 rounded-2xl border border-rose-500/20 bg-rose-500/5 space-y-3">
+                  <p className="text-xs font-bold text-rose-500 uppercase flex items-center gap-1.5">
+                    Found {grammarIssues.length} Suggested Improvements:
+                  </p>
+                  <ul className="space-y-2">
+                    {grammarIssues.map((issue, i) => (
+                      <li key={i} className="text-sm p-3 rounded-xl bg-background/60 border border-rose-500/10 flex items-center justify-between">
+                        <div>
+                          <p className="font-bold">
+                            Replace <code className="text-rose-500 bg-rose-500/10 px-1.5 py-0.5 rounded">"{issue.original}"</code> with <code className="text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">"{issue.suggested}"</code>
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{issue.reason}</p>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => setGrammarText(prev => prev.replace(new RegExp(`\\b${issue.original}\\b`, 'g'), issue.suggested))}
+                          className="rounded-xl text-xs font-bold"
+                        >
+                          Auto Fix
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 7. ACADEMIC GLOSSARY */}
         <TabsContent value="glossary" className="mt-6 space-y-6">
           <Card className="border-border/60 bg-card/60 backdrop-blur-md rounded-3xl p-6 shadow-md">
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-center mb-6">
@@ -365,7 +1078,7 @@ export default function AcademicToolbox({
           </Card>
         </TabsContent>
 
-        {/* 3. CITATION GENERATOR */}
+        {/* 8. CITATION GENERATOR */}
         <TabsContent value="citation" className="mt-6">
           <Card className="border-border/60 bg-card/60 backdrop-blur-md rounded-3xl p-6 md:p-8 shadow-md">
             <CardHeader className="p-0 pb-6">
@@ -443,65 +1156,7 @@ export default function AcademicToolbox({
           </Card>
         </TabsContent>
 
-        {/* 4. ESSAY PROOFREADER */}
-        <TabsContent value="grammar" className="mt-6">
-          <Card className="border-border/60 bg-card/60 backdrop-blur-md rounded-3xl p-6 md:p-8 shadow-md">
-            <CardHeader className="p-0 pb-6">
-              <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
-                <Type size={20} className="text-emerald-500" /> Essay & Assignment Proofreader
-              </CardTitle>
-              <CardDescription>Scan essays for common grammatical slips, capitalization, and spelling mistakes.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0 space-y-4">
-              <textarea
-                className="w-full h-[220px] p-4 rounded-2xl bg-muted/20 border border-border/50 focus:border-primary/50 outline-none resize-none text-sm leading-relaxed"
-                placeholder="Paste your essay, report, or notes paragraph here..."
-                value={grammarText}
-                onChange={(e) => setGrammarText(e.target.value)}
-              />
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div className="flex gap-4 text-xs font-bold text-muted-foreground">
-                  <span>{grammarText.trim() ? grammarText.trim().split(/\s+/).length : 0} Words</span>
-                  <span>{grammarText.length} Characters</span>
-                  <span>~{Math.max(1, Math.ceil((grammarText.trim().split(/\s+/).length || 1) / 200))} min read</span>
-                </div>
-                <Button onClick={checkGrammar} className="rounded-2xl px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-                  Analyze Text
-                </Button>
-              </div>
-
-              {grammarIssues.length > 0 && (
-                <div className="mt-4 p-5 rounded-2xl border border-rose-500/20 bg-rose-500/5 space-y-3">
-                  <p className="text-xs font-bold text-rose-500 uppercase flex items-center gap-1.5">
-                    Found {grammarIssues.length} Suggested Improvements:
-                  </p>
-                  <ul className="space-y-2">
-                    {grammarIssues.map((issue, i) => (
-                      <li key={i} className="text-sm p-3 rounded-xl bg-background/60 border border-rose-500/10 flex items-center justify-between">
-                        <div>
-                          <p className="font-bold">
-                            Replace <code className="text-rose-500 bg-rose-500/10 px-1.5 py-0.5 rounded">"{issue.original}"</code> with <code className="text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">"{issue.suggested}"</code>
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{issue.reason}</p>
-                        </div>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          onClick={() => setGrammarText(prev => prev.replace(new RegExp(`\\b${issue.original}\\b`, 'g'), issue.suggested))}
-                          className="rounded-xl text-xs font-bold"
-                        >
-                          Auto Fix
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* 5. CODE CHEAT SHEETS */}
+        {/* 9. CODE CHEAT SHEETS */}
         <TabsContent value="coding" className="mt-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {SNIPPETS.map((snippet, i) => (
@@ -528,15 +1183,6 @@ export default function AcademicToolbox({
               </Card>
             ))}
           </div>
-        </TabsContent>
-
-        {/* 6. SYLLABUS ANALYZER */}
-        <TabsContent value="syllabus" className="mt-6">
-          <SyllabusAnalyzer 
-            onAddAssignment={onAddAssignment}
-            onAddExam={onAddExam}
-            subjects={subjects}
-          />
         </TabsContent>
       </Tabs>
     </div>

@@ -1,5 +1,5 @@
-import React, { useMemo, useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Clock,
   Brain,
@@ -16,6 +16,7 @@ import {
   TrendingUp,
   Zap,
   Mic,
+  MicOff,
   Wallet,
   Crown,
   Users,
@@ -23,7 +24,12 @@ import {
   Wand2,
   Loader2,
   Trophy,
-  Flame
+  ArrowUpRight,
+  Flame,
+  StickyNote,
+  X,
+  Check,
+  ListTodo
 } from 'lucide-react';
 import { FocusTimerCard } from './FocusTimerCard';
 import HabitCard from './HabitCard';
@@ -41,7 +47,8 @@ import {
   Transaction,
   StudySession,
   TaskPriority,
-  FlashcardDeck
+  FlashcardDeck,
+  Note
 } from '../types';
 import { summarizeData, extractTasksFromText } from '../services/geminiService';
 import { ProblemDetectionService } from '../services/ProblemDetectionService';
@@ -92,6 +99,8 @@ interface DashboardProps {
   appSettings?: any;
   decks: FlashcardDeck[];
   startFocusSession?: (topic: string) => void;
+  notes?: Note[];
+  addNote?: (note: Omit<Note, 'id'>) => void;
 }
 
 const Dashboard = ({
@@ -125,7 +134,9 @@ const Dashboard = ({
   setActiveTab,
   addTransaction,
   appSettings,
-  decks
+  decks,
+  notes = [],
+  addNote
 }: DashboardProps) => {
   const [isExtracting, setIsExtracting] = useState(false);
   const [localNow, setLocalNow] = useState(new Date());
@@ -134,6 +145,81 @@ const Dashboard = ({
   const [quickExpenseAmount, setQuickExpenseAmount] = useState('');
   const [isPlanMyDayModalOpen, setIsPlanMyDayModalOpen] = useState(false);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
+
+  // Floating Quick Note Scratchpad State (auto-persisted draft)
+  const [isQuickNoteOpen, setIsQuickNoteOpen] = useState(false);
+  const [quickNoteTitle, setQuickNoteTitle] = useLocalStorage<string>('quick_note_title_draft', '');
+  const [quickNoteDraft, setQuickNoteDraft] = useLocalStorage<string>('quick_note_body_draft', '');
+  const [quickNoteTag, setQuickNoteTag] = useState<string>('QuickThought');
+  const [isDictatingQuickNote, setIsDictatingQuickNote] = useState(false);
+  const quickNoteRecognitionRef = useRef<any>(null);
+
+  const toggleQuickNoteVoice = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast.info('Voice dictation is not supported in this browser.');
+      return;
+    }
+    if (isDictatingQuickNote && quickNoteRecognitionRef.current) {
+      quickNoteRecognitionRef.current.stop();
+      setIsDictatingQuickNote(false);
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript;
+      if (transcript) {
+        setQuickNoteDraft((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+      setIsDictatingQuickNote(false);
+    };
+    recognition.onerror = () => setIsDictatingQuickNote(false);
+    recognition.onend = () => setIsDictatingQuickNote(false);
+    quickNoteRecognitionRef.current = recognition;
+    recognition.start();
+    setIsDictatingQuickNote(true);
+    toast.info('Listening... dictate your quick note.');
+  };
+
+  const handleSaveQuickNote = (convertToTask = false) => {
+    const content = quickNoteDraft.trim();
+    if (!content) {
+      toast.error('Jot down a thought first!');
+      return;
+    }
+
+    const derivedTitle =
+      quickNoteTitle.trim() ||
+      content.split('\n')[0].replace(/[#*-]/g, '').trim().slice(0, 48) ||
+      'Quick Dashboard Note';
+
+    if (convertToTask) {
+      addTask(derivedTitle, 'Not started', 'Medium');
+      toast.success(`Converted thought to task: "${derivedTitle}"`);
+    } else {
+      if (addNote) {
+        addNote({
+          title: derivedTitle,
+          content,
+          date: new Date().toISOString(),
+          tags: [quickNoteTag, 'QuickNote']
+        });
+      }
+      addBrainDump(content);
+      toast.success(`Quick Note saved: "${derivedTitle}"`, {
+        action: {
+          label: 'View Notes',
+          onClick: () => setActiveTab('Lecture Notes')
+        }
+      });
+    }
+
+    setQuickNoteTitle('');
+    setQuickNoteDraft('');
+  };
 
   const [topPriorities, setTopPriorities] = useLocalStorage<{ id: string; text: string; completed: boolean }[]>(
     'top_priorities',
@@ -559,6 +645,59 @@ const Dashboard = ({
         </div>
       </div>
 
+      {/* New AI Academic Power-Tools Quick Launch Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          {
+            title: 'AI Exam & Quiz Simulator',
+            desc: 'Generate 5-question practice exams on any subject with instant grading',
+            badge: 'New · Gemini AI',
+            color: 'text-amber-500 border-amber-500/30 bg-amber-500/10',
+            onClick: () => setActiveTab('Academic Tools')
+          },
+          {
+            title: 'Feynman Concept Coach',
+            desc: 'Explain any topic by voice or text & get a 0–100% Mastery Score',
+            badge: 'Voice + AI',
+            color: 'text-rose-500 border-rose-500/30 bg-rose-500/10',
+            onClick: () => setActiveTab('Academic Tools')
+          },
+          {
+            title: 'What-If Final Grade Calc',
+            desc: 'Calculate the exact final exam score required to hit your target grade',
+            badge: 'Forecaster',
+            color: 'text-cyan-500 border-cyan-500/30 bg-cyan-500/10',
+            onClick: () => setActiveTab('Academic Tools')
+          },
+          {
+            title: 'Live Multiplayer Study Room',
+            desc: 'Join real-time WebSocket study rooms with synchronized Pomodoro timers',
+            badge: 'Live Collab',
+            color: 'text-emerald-500 border-emerald-500/30 bg-emerald-500/10',
+            onClick: () => setActiveTab('Collab Study')
+          }
+        ].map((tool, idx) => (
+          <div
+            key={idx}
+            onClick={tool.onClick}
+            className="bg-card border border-border hover:border-emerald-500/50 rounded-2xl p-4 cursor-pointer transition-all hover:shadow-md flex flex-col justify-between gap-3 group"
+          >
+            <div className="flex items-center justify-between">
+              <span className={cn('text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md border', tool.color)}>
+                {tool.badge}
+              </span>
+              <ArrowUpRight size={15} className="text-muted-foreground group-hover:text-emerald-500 transition-colors" />
+            </div>
+            <div>
+              <h4 className="text-sm font-extrabold tracking-tight group-hover:text-emerald-500 transition-colors">
+                {tool.title}
+              </h4>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{tool.desc}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
       {/* Row 2: Interactive Tasks Queue & Today's Schedule */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Interactive Task Queue (7 cols) */}
@@ -864,6 +1003,177 @@ const Dashboard = ({
           setIsPlanMyDayModalOpen(false);
         }}
       />
+
+      {/* Floating Quick Note Action & Scratchpad Popover */}
+      <div className="fixed bottom-6 right-24 z-50 flex flex-col items-end">
+        <AnimatePresence>
+          {isQuickNoteOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              className="mb-3 w-[340px] sm:w-[370px] rounded-2xl bg-card/95 backdrop-blur-xl border-2 border-amber-500/30 shadow-2xl overflow-hidden"
+            >
+              {/* Scratchpad Header */}
+              <div className="px-4 py-3 bg-amber-500/10 border-b border-border/60 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-sm">
+                    <StickyNote size={15} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-extrabold tracking-tight">Quick Note Scratchpad</h4>
+                    <p className="text-[10px] text-muted-foreground">Auto-saves draft · Syncs to Lecture Notes</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={toggleQuickNoteVoice}
+                    className={cn(
+                      'p-1.5 rounded-lg transition-colors',
+                      isDictatingQuickNote
+                        ? 'bg-rose-500/20 text-rose-500 animate-pulse'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    )}
+                    title="Dictate Quick Note by voice"
+                  >
+                    {isDictatingQuickNote ? <MicOff size={14} /> : <Mic size={14} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsQuickNoteOpen(false)}
+                    className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                    title="Minimize Quick Note"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Scratchpad Body */}
+              <div className="p-4 space-y-3">
+                <Input
+                  value={quickNoteTitle}
+                  onChange={(e) => setQuickNoteTitle(e.target.value)}
+                  placeholder="Optional title (or auto-named from thought)..."
+                  className="h-8 text-xs font-semibold bg-background/60"
+                />
+
+                <textarea
+                  value={quickNoteDraft}
+                  onChange={(e) => setQuickNoteDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSaveQuickNote(false);
+                    }
+                  }}
+                  placeholder="Jot down a fleeting lecture insight, formula, reminder, or idea... (Ctrl/Cmd + Enter to save)"
+                  className="w-full h-28 p-3 rounded-xl bg-background/70 border border-border/70 focus:border-amber-500/50 outline-none resize-none text-xs leading-relaxed"
+                  autoFocus
+                />
+
+                {/* Quick Tag Selector */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
+                  {['QuickThought', 'Lecture', 'Formula', 'ExamTip', 'Idea'].map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setQuickNoteTag(tag)}
+                      className={cn(
+                        'text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-all whitespace-nowrap',
+                        quickNoteTag === tag
+                          ? 'bg-amber-500/15 border-amber-500/50 text-amber-500'
+                          : 'bg-muted/40 border-border/50 text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSaveQuickNote(true)}
+                    disabled={!quickNoteDraft.trim()}
+                    className="h-9 rounded-xl text-xs font-bold flex-1"
+                  >
+                    <ListTodo size={13} className="mr-1.5 text-emerald-500" />
+                    As Task
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleSaveQuickNote(false)}
+                    disabled={!quickNoteDraft.trim()}
+                    className="h-9 rounded-xl text-xs font-bold flex-1 bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
+                  >
+                    <Check size={13} className="mr-1.5" />
+                    Save Note
+                  </Button>
+                </div>
+
+                {/* Recent Fleeting Notes Strip */}
+                {(notes.length > 0 || brainDumps.length > 0) && (
+                  <div className="pt-2.5 border-t border-border/60 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Recent Quick Captures
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('Lecture Notes')}
+                        className="text-[10px] font-bold text-amber-500 hover:underline"
+                      >
+                        Open All Notes →
+                      </button>
+                    </div>
+                    <div className="space-y-1 max-h-24 overflow-y-auto pr-1 custom-scrollbar">
+                      {notes.slice(0, 2).map((n) => (
+                        <div
+                          key={n.id}
+                          onClick={() => setActiveTab('Lecture Notes')}
+                          className="p-2 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border/40 cursor-pointer transition-colors flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold truncate">{n.title}</p>
+                            <p className="text-[10px] text-muted-foreground truncate">{n.content}</p>
+                          </div>
+                          <ArrowUpRight size={12} className="text-muted-foreground shrink-0" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Floating Trigger Button */}
+        <motion.button
+          whileHover={{ scale: 1.04 }}
+          whileTap={{ scale: 0.96 }}
+          onClick={() => setIsQuickNoteOpen((prev) => !prev)}
+          className={cn(
+            'h-12 px-4 rounded-full shadow-xl flex items-center gap-2 font-extrabold text-xs transition-all border',
+            isQuickNoteOpen
+              ? 'bg-amber-500 text-white border-amber-400 shadow-amber-500/25'
+              : 'bg-card/95 backdrop-blur-md text-foreground border-amber-500/40 hover:border-amber-500 shadow-black/20'
+          )}
+        >
+          <StickyNote size={16} className={isQuickNoteOpen ? 'text-white' : 'text-amber-500'} />
+          <span>Quick Note</span>
+          {quickNoteDraft.trim().length > 0 && !isQuickNoteOpen && (
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" title="Unsaved draft" />
+          )}
+        </motion.button>
+      </div>
     </div>
   );
 };

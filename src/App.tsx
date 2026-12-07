@@ -1970,6 +1970,8 @@ function FocusApp({ currentUser }: { currentUser: any }) {
             appSettings={appSettings}
             decks={decks}
             startFocusSession={startFocusSession}
+            notes={notes}
+            addNote={addNote}
           />
         ) : activeTab === 'Habit Tracker' ? (
           <HabitTracker 

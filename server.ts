@@ -1150,6 +1150,52 @@ Return strictly a JSON array of objects with this exact schema:
 
 Brain Dump Text:
 ${String(payload?.text || "")}`;
+      } else if (taskType === "generate_quiz") {
+        expectJson = true;
+        const topic = String(payload?.topic || "General Computer Science & Mathematics");
+        const difficulty = String(payload?.difficulty || "Medium");
+        prompt = `You are a university professor creating a 5-question multiple-choice practice exam on "${topic}" at "${difficulty}" difficulty.
+Return strictly valid JSON as an array of 5 question objects with this exact schema:
+[
+  {
+    "id": "q1",
+    "question": "Clear, rigorous academic question",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "correctIndex": 0,
+    "explanation": "Detailed 2-sentence explanation of why the correct option is right and common pitfalls."
+  }
+]`;
+      } else if (taskType === "feynman_evaluate") {
+        expectJson = true;
+        const concept = String(payload?.concept || "");
+        const explanation = String(payload?.explanation || "");
+        prompt = `You are a cognitive science tutor evaluating a student using the Feynman Technique.
+The student is trying to explain the concept: "${concept}" in their own plain words.
+Student's explanation: "${explanation}"
+
+Return strictly valid JSON with this exact schema:
+{
+  "score": 85,
+  "verdict": "Strong Conceptual Grasp",
+  "strengths": ["Point 1 they explained well", "Point 2 they got right"],
+  "gaps": ["Nuance or boundary condition they missed", "Key mechanism to clarify"],
+  "refinedExplanation": "A crystal-clear, 2-sentence intuitive analogy and definition a 12-year-old could understand."
+}`;
+      } else if (taskType === "polish_writing") {
+        expectJson = true;
+        const text = String(payload?.text || "");
+        prompt = `You are an elite university writing center editor. Analyze and elevate the following student essay or assignment paragraph:
+"${text}"
+
+Return strictly valid JSON with this exact schema:
+{
+  "polishedText": "Elevated, publication-grade academic rewrite preserving the student's core argument",
+  "clarityScore": 92,
+  "improvements": [
+    "Specific improvement made to thesis clarity or argument structure",
+    "Specific vocabulary or transition enhancement"
+  ]
+}`;
       } else {
         return res.status(400).json({ error: "Unknown taskType" });
       }
