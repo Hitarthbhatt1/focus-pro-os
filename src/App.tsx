@@ -2037,6 +2037,8 @@ function FocusApp({ currentUser }: { currentUser: any }) {
             onAddNote={addNote} 
             onDeleteNote={deleteNote} 
             onUpdateNote={updateNote} 
+            onAddTask={addTask}
+            onAddDeck={addDeck}
             theme={theme}
             accentColor={appSettings.accentColor}
           />
@@ -2592,7 +2594,13 @@ function FocusApp({ currentUser }: { currentUser: any }) {
         setIsOpen={setIsCommandPaletteOpen}
         setActiveTab={setActiveTab}
         setIsTaskModalOpen={setIsTaskModalOpen}
-        setIsFocusModalOpen={setIsFocusModalOpen} /></React.Suspense>
+        setIsFocusModalOpen={setIsFocusModalOpen}
+        tasks={tasks}
+        notes={notes}
+        subjects={subjects}
+        decks={decks}
+        cycleTaskStatus={cycleTaskStatus}
+        addTask={addTask} /></React.Suspense>
 
       <React.Suspense fallback={null}>
       <TaskModal 

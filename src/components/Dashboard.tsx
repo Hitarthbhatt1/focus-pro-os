@@ -154,6 +154,23 @@ const Dashboard = ({
   const [isDictatingQuickNote, setIsDictatingQuickNote] = useState(false);
   const quickNoteRecognitionRef = useRef<any>(null);
 
+  // Dashboard Task Queue Category Filter & Inline Subtask State
+  const [dashboardCategoryFilter, setDashboardCategoryFilter] = useState<string>('All');
+  const [dashboardSubtaskInputId, setDashboardSubtaskInputId] = useState<string | null>(null);
+  const [dashboardSubtaskDraft, setDashboardSubtaskDraft] = useState<string>('');
+
+  const dashboardCategories = useMemo(() => {
+    const cats = filteredTasks
+      .map((t) => t.category || 'Personal')
+      .filter(Boolean);
+    return ['All', ...Array.from(new Set(cats))];
+  }, [filteredTasks]);
+
+  const dashboardVisibleTasks = useMemo(() => {
+    if (dashboardCategoryFilter === 'All') return filteredTasks;
+    return filteredTasks.filter((t) => (t.category || 'Personal') === dashboardCategoryFilter);
+  }, [filteredTasks, dashboardCategoryFilter]);
+
   const toggleQuickNoteVoice = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -702,13 +719,13 @@ const Dashboard = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Interactive Task Queue (7 cols) */}
         <div className="lg:col-span-7 bg-card border border-border rounded-2xl p-6 flex flex-col h-[460px]">
-          <div className="flex items-center justify-between mb-4 pb-3 border-b border-border shrink-0">
+          <div className="flex items-center justify-between mb-3 pb-3 border-b border-border shrink-0">
             <div>
               <h3 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
                 <Target className="text-emerald-500" size={20} />
                 Actionable Task Queue
               </h3>
-              <p className="text-xs text-muted-foreground">Click any task status circle to cycle & earn +100 XP</p>
+              <p className="text-xs text-muted-foreground">Filter by category, toggle subtasks & earn quest XP</p>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -717,7 +734,7 @@ const Dashboard = ({
                 className="rounded-xl font-bold text-xs h-9"
                 onClick={() => setActiveTab('To Do List')}
               >
-                All Tasks
+                Quest Arena
               </Button>
               <Button
                 size="sm"
@@ -729,12 +746,34 @@ const Dashboard = ({
             </div>
           </div>
 
+          {/* Interactive Category Filter Segmented Control */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-1 shrink-0 custom-scrollbar">
+            {dashboardCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setDashboardCategoryFilter(cat)}
+                className={cn(
+                  'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap border',
+                  dashboardCategoryFilter === cat
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                    : 'bg-background/70 text-muted-foreground border-border/60 hover:text-foreground'
+                )}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
           <div className="space-y-2.5 overflow-y-auto custom-scrollbar flex-1 pr-2">
-            {filteredTasks.length > 0 ? (
-              filteredTasks.map((task) => {
+            {dashboardVisibleTasks.length > 0 ? (
+              dashboardVisibleTasks.map((task) => {
                 const isDone = task.status === 'Completed';
                 const subtasks = task.subtasks || [];
                 const completedSubCount = subtasks.filter((s) => s.completed).length;
+                const taskXp =
+                  (task.xpReward || (task.priority === 'High' ? 200 : task.priority === 'Medium' ? 120 : 80)) +
+                  completedSubCount * 20;
 
                 const priorityBorder =
                   task.priority === 'High'
@@ -808,7 +847,17 @@ const Dashboard = ({
                             )}
                           </div>
                           <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1 flex-wrap">
+                            <span>{task.category || 'Personal'}</span>
+                            {task.subCategory && (
+                              <>
+                                <span>/</span>
+                                <span className="font-semibold text-foreground/80">#{task.subCategory}</span>
+                              </>
+                            )}
+                            <span>·</span>
                             <span>{task.status}</span>
+                            <span>·</span>
+                            <span className="font-mono font-bold text-amber-500">+{taskXp} XP</span>
                             {task.dueDate && (
                               <>
                                 <span>·</span>
@@ -817,10 +866,22 @@ const Dashboard = ({
                                 </span>
                               </>
                             )}
+                            {updateTask && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDashboardSubtaskInputId((prev) => (prev === task.id ? null : task.id));
+                                  setDashboardSubtaskDraft('');
+                                }}
+                                className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline ml-1"
+                              >
+                                + Subtask
+                              </button>
+                            )}
                           </div>
 
                           {/* Nested Subtasks on Dashboard */}
-                          {subtasks.length > 0 && (
+                          {(subtasks.length > 0 || dashboardSubtaskInputId === task.id) && (
                             <div className="mt-2.5 pl-2 border-l-2 border-border/60 space-y-1.5">
                               {subtasks.map((sub) => (
                                 <button
@@ -858,6 +919,59 @@ const Dashboard = ({
                                   </span>
                                 </button>
                               ))}
+
+                              {dashboardSubtaskInputId === task.id && updateTask && (
+                                <div className="flex items-center gap-1.5 pt-1">
+                                  <input
+                                    type="text"
+                                    value={dashboardSubtaskDraft}
+                                    onChange={(e) => setDashboardSubtaskDraft(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && dashboardSubtaskDraft.trim()) {
+                                        e.preventDefault();
+                                        updateTask({
+                                          ...task,
+                                          subtasks: [
+                                            ...subtasks,
+                                            {
+                                              id: `sub_${Date.now()}`,
+                                              title: dashboardSubtaskDraft.trim(),
+                                              completed: false
+                                            }
+                                          ]
+                                        });
+                                        setDashboardSubtaskDraft('');
+                                      } else if (e.key === 'Escape') {
+                                        setDashboardSubtaskInputId(null);
+                                      }
+                                    }}
+                                    placeholder="Add subtask step... (Enter)"
+                                    className="flex-1 h-7 px-2 rounded-lg text-xs bg-background border border-border/70 focus:outline-none focus:border-emerald-500"
+                                    autoFocus
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!dashboardSubtaskDraft.trim()) return;
+                                      updateTask({
+                                        ...task,
+                                        subtasks: [
+                                          ...subtasks,
+                                          {
+                                            id: `sub_${Date.now()}`,
+                                            title: dashboardSubtaskDraft.trim(),
+                                            completed: false
+                                          }
+                                        ]
+                                      });
+                                      setDashboardSubtaskDraft('');
+                                    }}
+                                    className="h-7 px-2 rounded-lg bg-emerald-600 text-white text-[11px] font-bold"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -877,7 +991,7 @@ const Dashboard = ({
             ) : (
               <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
                 <Target size={36} className="opacity-20 mb-2" />
-                <p className="text-sm font-semibold">Your task queue is clear!</p>
+                <p className="text-sm font-semibold">No tasks in "{dashboardCategoryFilter}"</p>
               </div>
             )}
           </div>
