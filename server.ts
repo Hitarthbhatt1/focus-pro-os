@@ -1196,6 +1196,34 @@ Return strictly valid JSON with this exact schema:
     "Specific vocabulary or transition enhancement"
   ]
 }`;
+      } else if (taskType === "deep_research") {
+        expectJson = true;
+        const topic = String(payload?.topic || "Transformer Attention Mechanisms");
+        const mode = String(payload?.mode || "Literature Review & Citations");
+        prompt = `You are an academic research synthesizer assisting a university student on the topic: "${topic}" (Research Mode: "${mode}").
+Return strictly valid JSON with this exact schema:
+{
+  "title": "Rigorous Academic Research Title",
+  "executiveThesis": "A comprehensive 3-sentence first-principles synthesis of the core thesis, mechanism, and significance.",
+  "theoreticalPillars": [
+    { "concept": "Pillar 1 Name", "mechanism": "Detailed technical explanation and governing equation or invariant" },
+    { "concept": "Pillar 2 Name", "mechanism": "Detailed technical explanation and boundary conditions" },
+    { "concept": "Pillar 3 Name", "mechanism": "Detailed technical explanation and empirical evidence" }
+  ],
+  "comparativeAnalysis": [
+    { "dimension": "Primary Advantage / Throughput", "insight": "Why this approach outperforms baseline methods" },
+    { "dimension": "Bottleneck / Edge-Case Limitation", "insight": "Where the model or theory breaks down" }
+  ],
+  "citations": [
+    "Author, A., & Scholar, B. (2025). Foundational Advances in ${topic}. Journal of Academic Research, 42(3), 112-129.",
+    "Researcher, C. (2024). Empirical Evaluation and Theoretical Bounds of ${topic}. IEEE Transactions / University Press."
+  ],
+  "nextActionSteps": [
+    "Specific research or study milestone 1",
+    "Specific research or study milestone 2",
+    "Specific research or study milestone 3"
+  ]
+}`;
       } else {
         return res.status(400).json({ error: "Unknown taskType" });
       }

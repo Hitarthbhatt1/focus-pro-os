@@ -2063,6 +2063,7 @@ function FocusApp({ currentUser }: { currentUser: any }) {
             setIsAssignmentModalOpen={setIsAssignmentModalOpen}
             deleteAssignment={deleteAssignment}
             cycleAssignmentStatus={toggleAssignment}
+            onAddTask={addTask}
             theme={theme}
             accentColor={appSettings.accentColor}
           />
@@ -2073,6 +2074,7 @@ function FocusApp({ currentUser }: { currentUser: any }) {
             setIsExamModalOpen={setIsExamModalOpen}
             deleteExam={deleteExam}
             cycleExamStatus={toggleExam}
+            onAddTask={addTask}
             theme={theme}
             accentColor={appSettings.accentColor}
           />
@@ -2133,6 +2135,8 @@ function FocusApp({ currentUser }: { currentUser: any }) {
              <AcademicToolbox 
                onAddAssignment={addAssignment}
                onAddExam={addExam}
+               onAddNote={addNote}
+               onAddTask={addTask}
                subjects={subjects}
              />
            </div>

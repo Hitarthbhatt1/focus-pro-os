@@ -41,7 +41,9 @@ import {
   evaluateFeynmanExplanation,
   FeynmanEvaluation,
   polishAcademicWriting,
-  WritingPolishResult
+  WritingPolishResult,
+  generateDeepResearchBrief,
+  DeepResearchBrief
 } from '../services/geminiService';
 
 const SNIPPETS = [
@@ -81,10 +83,14 @@ const ACTIVE_RECALL_DECKS = [
 export default function AcademicToolbox({ 
   onAddAssignment, 
   onAddExam, 
+  onAddNote,
+  onAddTask,
   subjects 
 }: { 
   onAddAssignment: (a: any) => void;
   onAddExam: (title: string, subjectId: string, date: string) => void;
+  onAddNote?: (note: any) => void;
+  onAddTask?: (title: string, status: any, priority: any, dueDate?: string, estimatedDuration?: number, subtasks?: any[], category?: string, subCategory?: string) => void;
   subjects: any[];
 }) {
   // Active Recall States
@@ -130,6 +136,71 @@ export default function AcademicToolbox({
   const [citationSource, setCitationSource] = useState('');
   const [citationYear, setCitationYear] = useState('2026');
   const [citationStyle, setCitationStyle] = useState<'APA' | 'MLA' | 'IEEE' | 'Chicago'>('APA');
+
+  // AI Deep Research Synthesizer States
+  const [researchTopic, setResearchTopic] = useState('Transformer Attention Mechanisms vs. State Space Models');
+  const [researchMode, setResearchMode] = useState<
+    'Exam Concept Deep-Dive' | 'Literature Review & Citations' | 'Thesis & Project Blueprint'
+  >('Literature Review & Citations');
+  const [isResearching, setIsResearching] = useState(false);
+  const [researchBrief, setResearchBrief] = useState<DeepResearchBrief | null>(null);
+
+  const handleRunDeepResearch = async (topicOverride?: string) => {
+    const topicToUse = (topicOverride || researchTopic).trim();
+    if (!topicToUse) {
+      toast.error('Enter a research topic, thesis question, or concept first.');
+      return;
+    }
+    setIsResearching(true);
+    try {
+      const brief = await generateDeepResearchBrief(topicToUse, researchMode);
+      setResearchBrief(brief);
+      toast.success(`Deep Research Brief synthesized for "${topicToUse}"!`);
+    } catch {
+      toast.error('Failed to synthesize research brief.');
+    } finally {
+      setIsResearching(false);
+    }
+  };
+
+  const handleSaveResearchToNotes = () => {
+    if (!researchBrief || !onAddNote) return;
+    const md = `## Executive Thesis\n${researchBrief.executiveThesis}\n\n## Core Theoretical Pillars\n${researchBrief.theoreticalPillars
+      .map((p) => `### ${p.concept}\n${p.mechanism}`)
+      .join('\n\n')}\n\n## Comparative Analysis\n${researchBrief.comparativeAnalysis
+      .map((c) => `- **${c.dimension}:** ${c.insight}`)
+      .join('\n')}\n\n## Academic Citations\n${researchBrief.citations
+      .map((cit) => `- ${cit}`)
+      .join('\n')}`;
+
+    onAddNote({
+      title: `Deep Research: ${researchBrief.title}`,
+      content: md,
+      date: new Date().toISOString(),
+      tags: ['DeepResearch', 'LiteratureReview']
+    });
+    toast.success('Saved Deep Research Brief to Lecture Notes!');
+  };
+
+  const handleSaveResearchTasks = () => {
+    if (!researchBrief || !onAddTask) return;
+    const subtasks = researchBrief.nextActionSteps.map((step, idx) => ({
+      id: `dr_sub_${Date.now()}_${idx}`,
+      title: step,
+      completed: false
+    }));
+    onAddTask(
+      `[Deep Research] ${researchBrief.title}`,
+      'Not started',
+      'High',
+      undefined,
+      45,
+      subtasks,
+      'Academic',
+      'Research'
+    );
+    toast.success('Created Deep Research task with milestones in your To-Do List!');
+  };
 
   const currentRecallCard = ACTIVE_RECALL_DECKS[cardIndex % ACTIVE_RECALL_DECKS.length];
 
@@ -318,8 +389,12 @@ export default function AcademicToolbox({
         </p>
       </div>
 
-      <Tabs defaultValue="quiz" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 rounded-2xl bg-muted/40 p-1.5 h-auto gap-1">
+      <Tabs defaultValue="deep-research" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 rounded-2xl bg-muted/40 p-1.5 h-auto gap-1">
+          <TabsTrigger value="deep-research" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
+            <Sparkles size={14} className="mr-1.5 text-emerald-500" />
+            Deep Research
+          </TabsTrigger>
           <TabsTrigger value="quiz" className="rounded-xl font-bold py-2.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-sm">
             <Trophy size={14} className="mr-1.5 text-amber-500" />
             AI Exam Quiz
@@ -357,6 +432,202 @@ export default function AcademicToolbox({
             Code Cheats
           </TabsTrigger>
         </TabsList>
+
+        {/* NEW 0. AI DEEP RESEARCH & LITERATURE SYNTHESIZER */}
+        <TabsContent value="deep-research" className="mt-6 space-y-6">
+          <Card className="border-border/60 bg-card/60 backdrop-blur-md shadow-xl rounded-3xl p-6 md:p-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border/40">
+              <div>
+                <Badge variant="outline" className="text-xs font-bold text-emerald-500 border-emerald-500/30 mb-2">
+                  Gemini 4 Hydrogen Academic Research Engine
+                </Badge>
+                <CardTitle className="text-2xl font-black tracking-tight">
+                  AI Deep Research & Literature Synthesizer
+                </CardTitle>
+                <CardDescription>
+                  Synthesize first-principles theoretical pillars, comparative trade-offs, and formatted academic citations for any thesis, paper, or exam topic.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    'Exam Concept Deep-Dive',
+                    'Literature Review & Citations',
+                    'Thesis & Project Blueprint'
+                  ] as const
+                ).map((mode) => (
+                  <Button
+                    key={mode}
+                    variant={researchMode === mode ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setResearchMode(mode)}
+                    className="rounded-xl text-xs font-bold"
+                  >
+                    {mode}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Input
+                  value={researchTopic}
+                  onChange={(e) => setResearchTopic(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleRunDeepResearch();
+                  }}
+                  placeholder="Enter any research topic, theorem, or thesis question..."
+                  className="h-12 rounded-xl text-sm font-medium bg-background/60 flex-1"
+                />
+                <Button
+                  onClick={() => handleRunDeepResearch()}
+                  disabled={isResearching}
+                  className="h-12 px-6 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                >
+                  {isResearching ? (
+                    <>
+                      <Loader2 size={16} className="mr-2 animate-spin" /> Synthesizing Research...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={16} className="mr-2" /> Run Deep Research
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {/* Quick Research Presets */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold text-muted-foreground">Popular Research Topics:</span>
+                {[
+                  'Transformer Attention vs. State Space Models',
+                  'CRISPR-Cas9 Off-Target Gene Editing',
+                  'Quantum Error Correction & Decoherence',
+                  'Zero-Knowledge Proofs in Distributed Systems'
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setResearchTopic(preset);
+                      handleRunDeepResearch(preset);
+                    }}
+                    className="text-xs font-semibold px-3 py-1 rounded-lg bg-background border border-border/60 hover:border-emerald-500/50 text-muted-foreground hover:text-foreground transition-all"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {researchBrief && (
+              <div className="mt-8 space-y-6 pt-6 border-t border-border/50">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-500">
+                      Synthesized Research Dossier · {researchMode}
+                    </span>
+                    <h3 className="text-xl font-black text-foreground mt-0.5">{researchBrief.title}</h3>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onAddNote && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSaveResearchToNotes}
+                        className="rounded-xl text-xs font-bold"
+                      >
+                        <BookOpen size={14} className="mr-1.5 text-emerald-500" />
+                        Save to Lecture Notes
+                      </Button>
+                    )}
+                    {onAddTask && (
+                      <Button
+                        size="sm"
+                        onClick={handleSaveResearchTasks}
+                        className="rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <CheckCircle2 size={14} className="mr-1.5" />
+                        Export Research Milestones
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Executive Thesis */}
+                <div className="p-5 rounded-2xl bg-emerald-500/[0.04] border border-emerald-500/25">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-emerald-500 mb-1.5">
+                    Executive Thesis & First-Principles Overview
+                  </h4>
+                  <p className="text-sm text-foreground leading-relaxed font-medium">
+                    {researchBrief.executiveThesis}
+                  </p>
+                </div>
+
+                {/* Theoretical Pillars */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                    Core Theoretical Pillars & Governing Mechanisms
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {researchBrief.theoreticalPillars.map((pillar, idx) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-2xl bg-background/70 border border-border/60 space-y-2"
+                      >
+                        <h5 className="text-sm font-extrabold text-foreground">{pillar.concept}</h5>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{pillar.mechanism}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Comparative Trade-Offs & Citations */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="p-5 rounded-2xl bg-background/70 border border-border/60 space-y-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-amber-500">
+                      Comparative Analysis & Boundary Conditions
+                    </h4>
+                    <div className="space-y-2.5">
+                      {researchBrief.comparativeAnalysis.map((item, idx) => (
+                        <div key={idx} className="text-xs leading-relaxed">
+                          <strong className="text-foreground">{item.dimension}:</strong>{' '}
+                          <span className="text-muted-foreground">{item.insight}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-5 rounded-2xl bg-background/70 border border-border/60 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-purple-500">
+                        Academic Bibliography & Citations
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(researchBrief.citations.join('\n'))}
+                        className="text-xs font-bold text-purple-500 hover:underline flex items-center gap-1"
+                      >
+                        <Copy size={12} /> Copy All
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {researchBrief.citations.map((cit, idx) => (
+                        <div
+                          key={idx}
+                          className="p-2.5 rounded-xl bg-card border border-border/50 text-xs font-mono text-muted-foreground"
+                        >
+                          {cit}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Card>
+        </TabsContent>
 
         {/* NEW 1. AI MOCK EXAM & PRACTICE QUIZ SIMULATOR */}
         <TabsContent value="quiz" className="mt-6 space-y-6">
