@@ -2494,6 +2494,42 @@ function FocusApp({ currentUser }: { currentUser: any }) {
                 </CardContent>
               </Card>
 
+              {/* Cross-Platform Apps (Web, Windows .exe, Mac .dmg & Mobile) */}
+              <Card className="md:col-span-2 border-emerald-500/30 bg-emerald-500/[0.04] backdrop-blur-sm">
+                <CardHeader>
+                  <CardTitle className="text-sm font-bold uppercase tracking-widest text-emerald-500 flex items-center gap-2">
+                    <Download size={14} /> Cross-Platform Apps (Web, Windows .exe, Mac .dmg &amp; Mobile)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold">Run Focus Pro as a Native App Everywhere</p>
+                    <p className="text-xs text-muted-foreground">
+                      Install as an offline-first Web App (PWA), download Windows (`.exe` / desktop launcher) &amp; macOS (`.dmg` / Dock app) packages, or sync to iOS &amp; Android.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {isInstallable && !isInstalled && (
+                      <Button
+                        onClick={installPWA}
+                        className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <Sparkles size={14} className="mr-1.5" />
+                        Install Web App
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      onClick={() => setIsCrossPlatformModalOpen(true)}
+                      className="rounded-xl font-bold text-xs border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                    >
+                      <Download size={14} className="mr-1.5" />
+                      Open Windows / Mac / Mobile Hub
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
               {/* Data Management */}
               <Card className="md:col-span-2 border-border bg-card/50 backdrop-blur-sm">
                 <CardHeader>

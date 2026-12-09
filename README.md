@@ -36,13 +36,19 @@ Before you start, make sure you have **Node.js** installed on your computer:
 ## 📖 Available Commands
 
 - `npm install`: Installs all required modules.
-- `npm run dev` or `npm start`: Starts the development server.
-- `npm run build`: Creates a production-ready version of the app in the `dist/` folder.
-- `npm run lint`: Checks the code for errors.
+- `npm run dev` or `npm start`: Starts the full-stack development or production server.
+- `npm run build`: Builds the offline-ready Web App (PWA) & server bundle into `dist/`.
+- `npm run desktop:win`: Compiles the standalone Windows `.exe` installer (NSIS Setup & Portable `.exe`) into `release/`.
+- `npm run desktop:mac`: Compiles the universal macOS `.dmg` & `.app` bundle (Apple Silicon M1–M4 + Intel) into `release/`.
+- `npm run mobile:sync`: Builds and syncs Capacitor projects for Android (`.apk`) and iOS.
+- `npm run lint`: Runs TypeScript verification (`tsc --noEmit`).
+
+> **Automated Cloud Builds**: Pushing to `main` or a `v*` tag triggers `.github/workflows/build-desktop-mobile.yml` to build and package the Web bundle, Windows `.exe`, macOS `.dmg`, and Android `.apk` automatically.
 
 ## 🌟 Features
 
-- **Unified Academic Planner**: Manage your weekly classes and one-off events in one place.
-- **AI Study Assistant**: Talk to "Gemma 2" to add tasks, summarize your day, or get help with subjects.
-- **Habit Tracker**: Build better study routines with visual progress tracking.
-- **Focus Mode**: Integrated Pomodoro timer and ambient sounds to keep you in the zone.
+- **Cross-Platform Ready (Web, Windows `.exe`, macOS `.dmg`, iOS & Android)**: Works offline-first via Workbox PWA Service Worker, Electron embedded runtime, and Capacitor mobile config.
+- **Unified Academic Planner & Quest Arena**: Manage courses, assignments, exams, weekly timetables, batch tasks with subtasks, and custom categories.
+- **AI Study Companion & Analytics**: Gemini-powered Daily Briefing, Feynman Concept Coach, Exam Simulator, Flashcards, and 7-day Recharts focus session visualizations.
+- **Focus Mode & Collab Study**: Pomodoro timer, ambient soundscapes, and real-time multiplayer study rooms.
+

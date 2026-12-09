@@ -11,9 +11,9 @@
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "NODE_ENV=production node dist/server.cjs",
     "lint": "tsc --noEmit",
-    "desktop:win": "vite build && npx electron-builder --win --config electron-builder.json",
-    "desktop:mac": "vite build && npx electron-builder --mac --config electron-builder.json",
-    "mobile:sync": "vite build && npx cap sync"
+    "desktop:win": "vite build && npx --yes electron-builder --win --config electron-builder.json",
+    "desktop:mac": "vite build && npx --yes electron-builder --mac --config electron-builder.json",
+    "mobile:sync": "vite build && npx --yes cap sync"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",

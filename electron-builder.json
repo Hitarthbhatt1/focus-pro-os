@@ -1,6 +1,7 @@
 {
   "appId": "com.focuspro.studentos",
   "productName": "Focus Pro",
+  "electronVersion": "33.2.1",
   "directories": {
     "output": "release",
     "buildResources": "public"
@@ -8,6 +9,7 @@
   "files": [
     "dist/**/*",
     "electron/**/*",
+    "public/pwa-512x512.png",
     "package.json"
   ],
   "extraMetadata": {
@@ -25,7 +27,7 @@
       }
     ],
     "icon": "public/pwa-512x512.png",
-    "artifactName": "Focus-Pro-Setup-${version}-${arch}.${ext}"
+    "artifactName": "Focus-Pro-${version}-${arch}-${target}.${ext}"
   },
   "nsis": {
     "oneClick": false,

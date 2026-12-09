@@ -262,13 +262,13 @@ fi
                   <div className="p-5 rounded-2xl bg-background/70 border border-border flex flex-col justify-between gap-4">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-                        Recommended · Instant
+                        Recommended · Instant PC App
                       </span>
                       <h3 className="text-base font-extrabold mt-2">
                         Windows Standalone Desktop Launcher
                       </h3>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                        Downloads a lightweight Windows executable batch launcher (<code className="font-mono">FocusPro-Windows-App.bat</code>) that opens Focus Pro in a dedicated frameless desktop window with offline support.
+                        Downloads <code className="font-mono">FocusPro-Windows-App.bat</code> to launch Focus Pro in a dedicated frameless Windows desktop window (no browser tabs) with offline PWA caching.
                       </p>
                     </div>
 
@@ -296,13 +296,13 @@ fi
                   <div className="p-5 rounded-2xl bg-background/70 border border-border flex flex-col justify-between gap-4">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                        Electron Builder · Native .EXE
+                        Electron Builder + CI · Native .EXE
                       </span>
                       <h3 className="text-base font-extrabold mt-2">
                         Build Standalone Windows <code className="font-mono">.exe</code> Installer
                       </h3>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                        This project includes <code className="font-mono">electron/main.cjs</code> and <code className="font-mono">electron-builder.json</code> pre-configured for NSIS Setup & Portable <code className="font-mono">.exe</code> output.
+                        Includes <code className="font-mono">electron/main.cjs</code> (embedded local server), <code className="font-mono">electron-builder.json</code>, and <code className="font-mono">.github/workflows/build-desktop-mobile.yml</code> for automated NSIS Setup &amp; Portable <code className="font-mono">.exe</code> builds.
                       </p>
                     </div>
 
@@ -311,7 +311,7 @@ fi
                         <span className="truncate">npm run desktop:win</span>
                         <button
                           type="button"
-                          onClick={() => handleCopyCommand('npm install --save-dev electron electron-builder && npm run desktop:win', 'Windows .EXE build')}
+                          onClick={() => handleCopyCommand('npm run desktop:win', 'Windows .EXE build')}
                           className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground shrink-0"
                           title="Copy build command"
                         >
@@ -319,7 +319,7 @@ fi
                         </button>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
-                        Outputs <code className="font-mono">release/Focus-Pro-Setup-x64.exe</code>
+                        Outputs <code className="font-mono">release/Focus-Pro-*-x64-nsis.exe</code> &amp; portable <code className="font-mono">.exe</code>
                       </p>
                     </div>
                   </div>
@@ -340,7 +340,7 @@ fi
                         macOS Standalone Dock Launcher
                       </h3>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                        Downloads <code className="font-mono">FocusPro-macOS-App.command</code> to launch Focus Pro in its own dedicated macOS application window, or use Safari/Chrome <strong>File → Add to Dock</strong>.
+                        Downloads <code className="font-mono">FocusPro-macOS-App.command</code> to launch Focus Pro in its own dedicated macOS application window, or use Safari <strong>File → Add to Dock</strong>.
                       </p>
                     </div>
 
@@ -368,13 +368,13 @@ fi
                   <div className="p-5 rounded-2xl bg-background/70 border border-border flex flex-col justify-between gap-4">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                        Universal Binary · Apple Silicon & Intel
+                        Apple Silicon M1–M4 &amp; Intel · .DMG
                       </span>
                       <h3 className="text-base font-extrabold mt-2">
                         Build Native macOS <code className="font-mono">.dmg</code> Package
                       </h3>
                       <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                        Compile a universal <code className="font-mono">.dmg</code> and <code className="font-mono">Focus Pro.app</code> bundle with global shortcut (<code className="font-mono">Cmd+Shift+F</code>) using Electron Builder.
+                        Compiles a universal <code className="font-mono">.dmg</code> and <code className="font-mono">Focus Pro.app</code> with native macOS inset titlebar and <code className="font-mono">Cmd+Shift+F</code> shortcut locally or via GitHub Actions.
                       </p>
                     </div>
 
@@ -383,7 +383,7 @@ fi
                         <span className="truncate">npm run desktop:mac</span>
                         <button
                           type="button"
-                          onClick={() => handleCopyCommand('npm install --save-dev electron electron-builder && npm run desktop:mac', 'macOS .DMG build')}
+                          onClick={() => handleCopyCommand('npm run desktop:mac', 'macOS .DMG build')}
                           className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground shrink-0"
                           title="Copy build command"
                         >
@@ -391,7 +391,7 @@ fi
                         </button>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
-                        Outputs <code className="font-mono">release/Focus-Pro-macOS-universal.dmg</code>
+                        Outputs <code className="font-mono">release/Focus-Pro-macOS-*-universal.dmg</code>
                       </p>
                     </div>
                   </div>

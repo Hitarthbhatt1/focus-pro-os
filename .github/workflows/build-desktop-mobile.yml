@@ -1,0 +1,86 @@
+name: Build Web, Windows (.exe), macOS (.dmg) & Android (.apk)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build-web:
+    name: Web App & Server Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-pro-web-bundle
+          path: dist/
+
+  build-windows:
+    name: Windows Installer (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-pro-windows-exe
+          path: |
+            release/*.exe
+            release/*.blockmap
+
+  build-macos:
+    name: macOS Universal App (.dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-pro-macos-dmg
+          path: |
+            release/*.dmg
+            release/*.zip
+
+  build-android:
+    name: Android App (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npm install @capacitor/core @capacitor/cli @capacitor/android
+      - run: npx cap add android && npx cap sync android
+      - name: Build Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focus-pro-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
