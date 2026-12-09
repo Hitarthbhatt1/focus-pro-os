@@ -31,6 +31,7 @@ import StatusBadge from './StatusBadge';
 import { cn } from '../lib/utils';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { DEFAULT_TASK_CATEGORIES } from './modals/TaskModal';
+import { toast } from 'sonner';
 
 interface ToDoListProps {
   tasks: Task[];
@@ -275,26 +276,64 @@ const ToDoList = ({
   };
 
   const handleBatchDelete = () => {
+    const count = selectedTasks.size;
+    if (count === 0) return;
     selectedTasks.forEach((id) => deleteTask(id));
     setSelectedTasks(new Set());
+    toast.success(`Deleted ${count} selected task${count > 1 ? 's' : ''}`);
   };
 
-  const handleBatchComplete = () => {
+  const handleBatchStatusUpdate = (targetStatus: TaskStatus) => {
+    const count = selectedTasks.size;
+    if (count === 0) return;
     if (updateTask) {
       tasks
         .filter((t) => selectedTasks.has(t.id))
         .forEach((t) => {
-          if (t.status !== 'Completed') {
-            updateTask({ ...t, status: 'Completed' });
+          if (t.status !== targetStatus) {
+            updateTask({ ...t, status: targetStatus });
           }
         });
     } else {
       selectedTasks.forEach((id) => {
         const task = tasks.find((t) => t.id === id);
-        if (task && task.status !== 'Completed') cycleTaskStatus(id);
+        if (task && task.status !== targetStatus) cycleTaskStatus(id);
       });
     }
     setSelectedTasks(new Set());
+    toast.success(`Updated status to "${targetStatus}" for ${count} task${count > 1 ? 's' : ''}`);
+  };
+
+  const handleBatchComplete = () => {
+    handleBatchStatusUpdate('Completed');
+  };
+
+  const handleBatchPriorityUpdate = (targetPriority: TaskPriority) => {
+    const count = selectedTasks.size;
+    if (count === 0 || !updateTask) return;
+    tasks
+      .filter((t) => selectedTasks.has(t.id))
+      .forEach((t) => {
+        updateTask({
+          ...t,
+          priority: targetPriority,
+          xpReward: PRIORITY_VISUALS[targetPriority].xp
+        });
+      });
+    setSelectedTasks(new Set());
+    toast.success(`Set priority to "${targetPriority}" for ${count} task${count > 1 ? 's' : ''}`);
+  };
+
+  const handleBatchCategoryUpdate = (targetCategory: string) => {
+    const count = selectedTasks.size;
+    if (count === 0 || !updateTask || !targetCategory) return;
+    tasks
+      .filter((t) => selectedTasks.has(t.id))
+      .forEach((t) => {
+        updateTask({ ...t, category: targetCategory });
+      });
+    setSelectedTasks(new Set());
+    toast.success(`Moved ${count} task${count > 1 ? 's' : ''} to "${targetCategory}"`);
   };
 
   const cycleTaskPriority = (task: Task) => {
@@ -1238,26 +1277,105 @@ const ToDoList = ({
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="bg-primary/5 border border-primary/10 rounded-xl p-3 flex flex-wrap items-center justify-between gap-4 mb-4">
-              <span className="text-sm font-bold text-primary pl-2">
-                {selectedTasks.size} task{selectedTasks.size > 1 ? 's' : ''} selected
-              </span>
-              <div className="flex items-center gap-2">
+            <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-2 shadow-sm">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-primary text-primary-foreground text-xs font-black">
+                  {selectedTasks.size}
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-foreground">
+                    {selectedTasks.size} task{selectedTasks.size > 1 ? 's' : ''} selected for bulk action
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Apply batch status updates, priority changes, category moves, or bulk deletion
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Bulk Status Buttons */}
+                <div className="flex items-center gap-1 bg-card border border-border/60 rounded-xl p-1">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground px-2">
+                    Status:
+                  </span>
+                  {(['Not started', 'In progress', 'Urgent', 'Completed'] as TaskStatus[]).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => handleBatchStatusUpdate(st)}
+                      className={cn(
+                        'px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors',
+                        st === 'Completed'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white'
+                          : st === 'Urgent'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500 hover:text-white'
+                          : st === 'In progress'
+                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-white'
+                          : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      {st === 'Completed' ? '✓ Completed' : st}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Bulk Priority Selector */}
+                {updateTask && (
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        handleBatchPriorityUpdate(e.target.value as TaskPriority);
+                        e.target.value = '';
+                      }
+                    }}
+                    className="bg-card border border-border/60 text-foreground rounded-xl px-3 py-2 text-xs font-bold focus:outline-none"
+                  >
+                    <option value="" disabled>
+                      Set Priority...
+                    </option>
+                    <option value="High">High Priority (+200 XP)</option>
+                    <option value="Medium">Medium Priority (+120 XP)</option>
+                    <option value="Low">Low Priority (+80 XP)</option>
+                  </select>
+                )}
+
+                {/* Bulk Category Selector */}
+                {updateTask && (
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        handleBatchCategoryUpdate(e.target.value);
+                        e.target.value = '';
+                      }
+                    }}
+                    className="bg-card border border-border/60 text-foreground rounded-xl px-3 py-2 text-xs font-bold focus:outline-none"
+                  >
+                    <option value="" disabled>
+                      Move to Category...
+                    </option>
+                    {allCategories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
                 <button
-                  onClick={handleBatchComplete}
-                  className="px-4 py-2 bg-card text-foreground border border-border/50 rounded-lg text-xs font-bold hover:bg-muted transition-colors flex items-center gap-2"
-                >
-                  <CheckCircle2 size={14} className="text-green-500" /> Mark All Done
-                </button>
-                <button
+                  type="button"
                   onClick={handleBatchDelete}
-                  className="px-4 py-2 bg-card text-foreground border border-border/50 rounded-lg text-xs font-bold hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20 transition-colors flex items-center gap-2"
+                  className="px-3.5 py-2 bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 rounded-xl text-xs font-bold hover:bg-rose-500 hover:text-white transition-colors flex items-center gap-1.5"
                 >
-                  <Trash2 size={14} /> Delete Selected
+                  <Trash2 size={14} /> Delete ({selectedTasks.size})
                 </button>
+
                 <button
+                  type="button"
                   onClick={() => setSelectedTasks(new Set())}
-                  className="p-2 text-muted-foreground hover:text-foreground transition-colors ml-2"
+                  className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                  title="Clear selection"
                 >
                   <X size={16} />
                 </button>
@@ -1268,6 +1386,78 @@ const ToDoList = ({
       </AnimatePresence>
 
       <div className="bg-card border-border/50 border rounded-2xl p-6">
+        {/* Batch Selection Master Bar */}
+        {filteredAndSortedTasks.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-border/50">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const visibleIds = filteredAndSortedTasks.map((t) => t.id);
+                  const allVisibleSelected =
+                    visibleIds.length > 0 && visibleIds.every((id) => selectedTasks.has(id));
+                  const next = new Set(selectedTasks);
+                  if (allVisibleSelected) {
+                    visibleIds.forEach((id) => next.delete(id));
+                  } else {
+                    visibleIds.forEach((id) => next.add(id));
+                  }
+                  setSelectedTasks(next);
+                }}
+                className="flex items-center gap-2 text-xs font-bold text-foreground hover:text-primary transition-colors"
+              >
+                {filteredAndSortedTasks.every((t) => selectedTasks.has(t.id)) ? (
+                  <CheckCircle2 size={17} className="text-primary fill-primary/20" />
+                ) : (
+                  <Circle size={17} className="text-muted-foreground" />
+                )}
+                <span>
+                  {filteredAndSortedTasks.every((t) => selectedTasks.has(t.id))
+                    ? 'Deselect All Visible'
+                    : `Select All Visible (${filteredAndSortedTasks.length})`}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground font-semibold mr-1">Quick Batch Select:</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const pendingIds = filteredAndSortedTasks
+                    .filter((t) => t.status !== 'Completed')
+                    .map((t) => t.id);
+                  setSelectedTasks(new Set(pendingIds));
+                }}
+                className="px-2.5 py-1 rounded-lg bg-background border border-border/60 hover:border-primary/40 font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Pending ({filteredAndSortedTasks.filter((t) => t.status !== 'Completed').length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const completedIds = filteredAndSortedTasks
+                    .filter((t) => t.status === 'Completed')
+                    .map((t) => t.id);
+                  setSelectedTasks(new Set(completedIds));
+                }}
+                className="px-2.5 py-1 rounded-lg bg-background border border-border/60 hover:border-primary/40 font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Completed ({filteredAndSortedTasks.filter((t) => t.status === 'Completed').length})
+              </button>
+              {selectedTasks.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTasks(new Set())}
+                  className="px-2.5 py-1 rounded-lg text-rose-500 hover:bg-rose-500/10 font-bold transition-colors"
+                >
+                  Clear ({selectedTasks.size})
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col gap-2.5">
           {!isFiltering && reorderTasks ? (
             <Reorder.Group

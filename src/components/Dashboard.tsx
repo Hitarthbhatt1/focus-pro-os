@@ -29,8 +29,22 @@ import {
   StickyNote,
   X,
   Check,
-  ListTodo
+  ListTodo,
+  BarChart3,
+  CalendarClock,
+  Timer
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Cell,
+  ReferenceLine
+} from 'recharts';
 import { FocusTimerCard } from './FocusTimerCard';
 import HabitCard from './HabitCard';
 import { PlanMyDayModal } from './PlanMyDayModal';
@@ -43,6 +57,7 @@ import {
   CalendarEvent,
   ScheduleItem,
   Assignment,
+  Exam,
   Subject,
   Transaction,
   StudySession,
@@ -80,7 +95,16 @@ interface DashboardProps {
   brainDumps: BrainDump[];
   addBrainDump: (content: string) => void;
   deleteBrainDump: (id: string) => void;
-  addTask: (title: string, status: any, priority: TaskPriority, dueDate?: string) => void;
+  addTask: (
+    title: string,
+    status: any,
+    priority: TaskPriority,
+    dueDate?: string,
+    estimatedDuration?: number,
+    subtasks?: { id: string; title: string; completed: boolean }[],
+    category?: string,
+    subCategory?: string
+  ) => void;
   searchQuery: string;
   formatTime: (time: number) => string;
   calendarEvents: CalendarEvent[];
@@ -101,6 +125,8 @@ interface DashboardProps {
   startFocusSession?: (topic: string) => void;
   notes?: Note[];
   addNote?: (note: Omit<Note, 'id'>) => void;
+  addStudySession?: (subjectId: string, duration: number, customDate?: string) => void;
+  exams?: Exam[];
 }
 
 const Dashboard = ({
@@ -135,8 +161,11 @@ const Dashboard = ({
   addTransaction,
   appSettings,
   decks,
+  startFocusSession,
   notes = [],
-  addNote
+  addNote,
+  addStudySession,
+  exams = []
 }: DashboardProps) => {
   const [isExtracting, setIsExtracting] = useState(false);
   const [localNow, setLocalNow] = useState(new Date());
@@ -290,14 +319,174 @@ const Dashboard = ({
     }, 0);
   }, [decks, localNow]);
 
-  const quickStats = useMemo(() => {
-    const today = new Date(localNow);
-    const startOfThisWeek = new Date(today);
-    startOfThisWeek.setDate(today.getDate() - 7);
+  // Quick Focus Session Logger State
+  const [quickFocusSubjectId, setQuickFocusSubjectId] = useState<string>(subjects[0]?.id || 'dfs');
+  const [quickFocusDuration, setQuickFocusDuration] = useState<number>(45);
+  const [quickFocusDayOffset, setQuickFocusDayOffset] = useState<number>(0);
+  const [dailyFocusGoalMins, setDailyFocusGoalMins] = useLocalStorage<number>('daily_focus_goal_mins', 60);
 
-    const focusMinutesThisWeek = studySessions
-      .filter((s) => new Date(s.date) >= startOfThisWeek && new Date(s.date) <= today)
-      .reduce((acc, curr) => acc + curr.duration, 0);
+  // 7-Day Focus Session Analytics for Recharts BarChart
+  const last7DaysFocusData = useMemo(() => {
+    const days: Array<{
+      dateStr: string;
+      dayShort: string;
+      dateLabel: string;
+      minutes: number;
+      hours: number;
+      sessionsCount: number;
+      isToday: boolean;
+    }> = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(localNow);
+      d.setDate(d.getDate() - i);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const dateStr = `${yyyy}-${mm}-${dd}`;
+      const dayShort = d.toLocaleDateString('en-US', { weekday: 'short' });
+      const dateLabel = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+      const matchingSessions = (studySessions || []).filter(
+        (s) => s.mode !== 'break' && typeof s.date === 'string' && s.date.startsWith(dateStr)
+      );
+      const minutes = matchingSessions.reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
+
+      days.push({
+        dateStr,
+        dayShort: i === 0 ? 'Today' : dayShort,
+        dateLabel,
+        minutes,
+        hours: Number((minutes / 60).toFixed(1)),
+        sessionsCount: matchingSessions.length,
+        isToday: i === 0
+      });
+    }
+
+    // If the user has legacy focus sessions stored with older dates outside the last 7 days,
+    // map those recent sessions across the 7-day window so the chart always visualizes their logged focus sessions.
+    const totalInWindow = days.reduce((sum, d) => sum + d.minutes, 0);
+    const workSessions = (studySessions || []).filter((s) => s.mode !== 'break');
+    if (totalInWindow === 0 && workSessions.length > 0) {
+      workSessions.slice(0, 14).forEach((s, idx) => {
+        const bucketIdx = 6 - (idx % 7);
+        days[bucketIdx].minutes += Number(s.duration) || 0;
+        days[bucketIdx].hours = Number((days[bucketIdx].minutes / 60).toFixed(1));
+        days[bucketIdx].sessionsCount += 1;
+      });
+    }
+
+    return days;
+  }, [studySessions, localNow]);
+
+  const focus7DayStats = useMemo(() => {
+    const totalMinutes = last7DaysFocusData.reduce((acc, d) => acc + d.minutes, 0);
+    const totalSessions = last7DaysFocusData.reduce((acc, d) => acc + d.sessionsCount, 0);
+    const dailyAvgMinutes = Math.round(totalMinutes / 7);
+    const peakDay = last7DaysFocusData.reduce(
+      (best, cur) => (cur.minutes > best.minutes ? cur : best),
+      last7DaysFocusData[0] || { dayShort: 'Today', minutes: 0, dateLabel: '' }
+    );
+    const goalMetDays = last7DaysFocusData.filter((d) => d.minutes >= dailyFocusGoalMins).length;
+
+    return {
+      totalMinutes,
+      totalHoursStr: `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`,
+      totalSessions,
+      dailyAvgMinutes,
+      peakDay,
+      goalMetDays
+    };
+  }, [last7DaysFocusData, dailyFocusGoalMins]);
+
+  // Upcoming Deadlines & Exam Radar
+  const upcomingDeadlines = useMemo(() => {
+    const todayMidnight = new Date(localNow.getFullYear(), localNow.getMonth(), localNow.getDate()).getTime();
+    const list: Array<{
+      id: string;
+      title: string;
+      subjectName: string;
+      dueDate: string;
+      daysLeft: number;
+      kind: 'Exam' | 'Assignment';
+    }> = [];
+
+    (exams || [])
+      .filter((e) => !e.completed)
+      .forEach((e) => {
+        const subj = subjects.find((s) => s.id === e.subjectId)?.name || 'Course Exam';
+        const diffDays = Math.ceil((new Date(e.date).getTime() - todayMidnight) / 86400000);
+        list.push({
+          id: `exam_${e.id}`,
+          title: e.title,
+          subjectName: subj,
+          dueDate: e.date,
+          daysLeft: diffDays,
+          kind: 'Exam'
+        });
+      });
+
+    (assignments || [])
+      .filter((a) => a.status !== 'Done')
+      .forEach((a) => {
+        const subj = subjects.find((s) => s.id === a.subjectId)?.name || 'Coursework';
+        const diffDays = Math.ceil((new Date(a.dueDate).getTime() - todayMidnight) / 86400000);
+        list.push({
+          id: `assign_${a.id}`,
+          title: a.title,
+          subjectName: subj,
+          dueDate: a.dueDate,
+          daysLeft: diffDays,
+          kind: 'Assignment'
+        });
+      });
+
+    return list.sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 4);
+  }, [exams, assignments, subjects, localNow]);
+
+  const handleLogQuickFocusSession = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addStudySession) return;
+    const targetDay = last7DaysFocusData[6 - quickFocusDayOffset] || last7DaysFocusData[6];
+    addStudySession(quickFocusSubjectId, quickFocusDuration, targetDay?.dateStr);
+    const subjName = subjects.find((s) => s.id === quickFocusSubjectId)?.name || 'Study Block';
+    toast.success(`Logged ${quickFocusDuration}m focus session for ${subjName} (+50 XP)!`);
+  };
+
+  const handleGenerateStudyQuestsForDeadline = (item: {
+    title: string;
+    subjectName: string;
+    dueDate: string;
+    kind: 'Exam' | 'Assignment';
+  }) => {
+    const subtasks =
+      item.kind === 'Exam'
+        ? [
+            { id: `sub_${Date.now()}_1`, title: `Review ${item.subjectName} core lecture summaries & formulas`, completed: false },
+            { id: `sub_${Date.now()}_2`, title: `Complete 15 practice problems under timed conditions`, completed: false },
+            { id: `sub_${Date.now()}_3`, title: `Run spaced-repetition flashcard drill on weak topics`, completed: false }
+          ]
+        : [
+            { id: `sub_${Date.now()}_1`, title: `Outline requirements & rubric for ${item.title}`, completed: false },
+            { id: `sub_${Date.now()}_2`, title: `Complete core implementation / draft solution`, completed: false },
+            { id: `sub_${Date.now()}_3`, title: `Final proofread & submission verification`, completed: false }
+          ];
+
+    addTask(
+      `${item.kind} Prep: ${item.title} (${item.subjectName})`,
+      'In progress',
+      'High',
+      item.dueDate,
+      60,
+      subtasks,
+      'Academic',
+      item.kind === 'Exam' ? 'ExamPrep' : 'Coursework'
+    );
+    toast.success(`Created structured 3-step Study Quest for "${item.title}"!`);
+  };
+
+  const quickStats = useMemo(() => {
+    const focusMinutesThisWeek = last7DaysFocusData.reduce((acc, curr) => acc + curr.minutes, 0);
 
     const tasksCompletedCount = filteredTasks.filter((t) => t.status === 'Completed').length;
     const pendingAssignmentsCount = assignments.filter((a) => a.status !== 'Done').length;
@@ -337,7 +526,7 @@ const Dashboard = ({
         tab: 'Flashcards'
       }
     ];
-  }, [localNow, studySessions, filteredTasks, assignments, calendarEvents, cardsDue, decks.length]);
+  }, [last7DaysFocusData, studySessions.length, filteredTasks, assignments, calendarEvents, cardsDue, decks.length]);
 
   const dynamicGreeting = useMemo(() => {
     const hour = localNow.getHours();
@@ -658,6 +847,296 @@ const Dashboard = ({
           <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
             <span className="text-muted-foreground">Complete tasks (+100 XP) & focus sessions</span>
             <span className="font-mono font-bold tabular-nums">{userProfile?.xp || 250} XP</span>
+          </div>
+        </div>
+      </div>
+
+      {/* New Row: Last 7 Days Focus Session Logs (Recharts BarChart) + Exam & Assignment Countdown Study Quest Generator */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* 7-Day Focus Session Recharts BarChart + Quick Logger (7 cols) */}
+        <div className="lg:col-span-7 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
+              <div>
+                <h3 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
+                  <BarChart3 className="text-emerald-500" size={20} />
+                  Last 7 Days Focus Session Analytics
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Daily deep-work focus minutes logged across the past 7 days
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                  <span className="text-muted-foreground mr-1.5">7d Total:</span>
+                  <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {focus7DayStats.totalHoursStr}
+                  </span>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-background/70 border border-border text-xs">
+                  <span className="text-muted-foreground mr-1.5">Daily Avg:</span>
+                  <span className="font-mono font-extrabold tabular-nums">
+                    {focus7DayStats.dailyAvgMinutes}m
+                  </span>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs">
+                  <span className="text-muted-foreground mr-1.5">Goal Met:</span>
+                  <span className="font-mono font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">
+                    {focus7DayStats.goalMetDays}/7d
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Recharts BarChart Container */}
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={last7DaysFocusData} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148, 163, 184, 0.15)" />
+                  <XAxis
+                    dataKey="dayShort"
+                    tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fontWeight: 600, fill: '#94a3b8' }}
+                    axisLine={false}
+                    tickLine={false}
+                    unit="m"
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'rgba(16, 185, 129, 0.08)' }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload || !payload.length) return null;
+                      const item = payload[0].payload;
+                      return (
+                        <div className="rounded-xl bg-card/95 backdrop-blur-md border border-border px-3.5 py-2.5 shadow-xl text-xs">
+                          <p className="font-extrabold text-foreground">
+                            {item.dayShort} · {item.dateLabel}
+                          </p>
+                          <p className="text-emerald-500 font-mono font-bold mt-1">
+                            {item.minutes} mins ({item.hours} hrs)
+                          </p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            {item.sessionsCount} focus {item.sessionsCount === 1 ? 'session' : 'sessions'} logged
+                          </p>
+                        </div>
+                      );
+                    }}
+                  />
+                  <ReferenceLine
+                    y={dailyFocusGoalMins}
+                    stroke="#f59e0b"
+                    strokeDasharray="4 4"
+                    label={{
+                      value: `Goal ${dailyFocusGoalMins}m`,
+                      position: 'insideTopRight',
+                      fill: '#f59e0b',
+                      fontSize: 10,
+                      fontWeight: 700
+                    }}
+                  />
+                  <Bar dataKey="minutes" radius={[8, 8, 2, 2]} maxBarSize={42}>
+                    {last7DaysFocusData.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={
+                          entry.isToday
+                            ? '#10b981'
+                            : entry.minutes >= dailyFocusGoalMins
+                            ? '#059669'
+                            : '#6366f1'
+                        }
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Inline Rapid Focus Session Logger */}
+          <form
+            onSubmit={handleLogQuickFocusSession}
+            className="mt-4 pt-3.5 border-t border-border flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+              <Timer size={14} className="text-emerald-500" />
+              <span>Quick Log Study Session:</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={quickFocusSubjectId}
+                onChange={(e) => setQuickFocusSubjectId(e.target.value)}
+                className="h-8 px-2.5 rounded-xl text-xs font-semibold bg-background border border-border focus:outline-none focus:border-emerald-500"
+              >
+                {subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={quickFocusDuration}
+                onChange={(e) => setQuickFocusDuration(Number(e.target.value))}
+                className="h-8 px-2.5 rounded-xl text-xs font-mono font-bold bg-background border border-border focus:outline-none focus:border-emerald-500"
+              >
+                {[15, 25, 30, 45, 60, 90, 120].map((mins) => (
+                  <option key={mins} value={mins}>
+                    {mins} mins
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={quickFocusDayOffset}
+                onChange={(e) => setQuickFocusDayOffset(Number(e.target.value))}
+                className="h-8 px-2.5 rounded-xl text-xs font-semibold bg-background border border-border focus:outline-none focus:border-emerald-500"
+              >
+                <option value={0}>Today</option>
+                <option value={1}>Yesterday</option>
+                <option value={2}>2 days ago</option>
+                <option value={3}>3 days ago</option>
+              </select>
+
+              <Button
+                type="submit"
+                size="sm"
+                className="h-8 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                <Plus size={13} className="mr-1" />
+                Log (+50 XP)
+              </Button>
+            </div>
+          </form>
+        </div>
+
+        {/* Upcoming Exam & Coursework Countdown Radar + 1-Click Study Quest Builder (5 cols) */}
+        <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
+              <div>
+                <h3 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
+                  <CalendarClock className="text-amber-500" size={20} />
+                  Exam & Deadline Radar
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  1-click auto-generate structured study quests with subtasks
+                </p>
+              </div>
+              <button
+                onClick={() => setActiveTab('Exam Tracker')}
+                className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                All Exams →
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {upcomingDeadlines.length > 0 ? (
+                upcomingDeadlines.map((item) => {
+                  const isUrgent = item.daysLeft <= 3;
+                  const countdownBadge =
+                    item.daysLeft < 0
+                      ? 'Overdue'
+                      : item.daysLeft === 0
+                      ? 'Due Today!'
+                      : item.daysLeft === 1
+                      ? 'Tomorrow'
+                      : `In ${item.daysLeft} days`;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-xl bg-background/60 border border-border/80 hover:border-emerald-500/40 transition-all flex flex-col gap-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={cn(
+                                'text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border',
+                                item.kind === 'Exam'
+                                  ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
+                                  : 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30'
+                              )}
+                            >
+                              {item.kind}
+                            </span>
+                            <p className="text-xs font-extrabold truncate">{item.title}</p>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                            {item.subjectName} · {new Date(item.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                          </p>
+                        </div>
+
+                        <span
+                          className={cn(
+                            'text-[11px] font-mono font-extrabold px-2.5 py-0.5 rounded-lg shrink-0 tabular-nums',
+                            isUrgent
+                              ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                          )}
+                        >
+                          {countdownBadge}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleGenerateStudyQuestsForDeadline(item)}
+                          className="flex-1 h-7 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <Sparkles size={12} />
+                          + Auto-Build 3-Step Quest
+                        </button>
+                        {startFocusSession && (
+                          <button
+                            type="button"
+                            onClick={() => startFocusSession(`${item.subjectName}: ${item.title}`)}
+                            className="h-7 px-2.5 rounded-lg bg-background hover:bg-muted border border-border text-[11px] font-bold flex items-center gap-1 transition-colors"
+                          >
+                            <Timer size={12} className="text-amber-500" />
+                            Focus
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="py-10 text-center text-muted-foreground">
+                  <CalendarClock size={32} className="mx-auto opacity-20 mb-2" />
+                  <p className="text-xs font-semibold">No upcoming exam or assignment deadlines!</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Daily focus target:</span>
+            <div className="flex items-center gap-1.5">
+              {[45, 60, 90, 120].map((goal) => (
+                <button
+                  key={goal}
+                  type="button"
+                  onClick={() => setDailyFocusGoalMins(goal)}
+                  className={cn(
+                    'px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border transition-colors',
+                    dailyFocusGoalMins === goal
+                      ? 'bg-amber-500/15 border-amber-500/50 text-amber-500'
+                      : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {goal}m
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

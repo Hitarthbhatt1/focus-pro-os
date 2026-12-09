@@ -43,11 +43,20 @@ export const INITIAL_MAIL: InternalMail[] = [
   }
 ];
 
+const getRelativeDateStr = (daysAgo: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export const INITIAL_STUDY_SESSIONS: StudySession[] = [
-  { id: 's1', subjectId: 'math', duration: 45, date: '2026-04-15', mode: 'work' },
-  { id: 's2', subjectId: 'history', duration: 30, date: '2026-04-16', mode: 'work' },
-  { id: 's3', subjectId: 'math', duration: 60, date: '2026-04-17', mode: 'work' },
-  { id: 's4', subjectId: 'biology', duration: 25, date: '2026-04-18', mode: 'work' },
+  { id: 's1', subjectId: 'dfs', duration: 50, date: getRelativeDateStr(6), mode: 'work' },
+  { id: 's2', subjectId: 'cpp', duration: 35, date: getRelativeDateStr(5), mode: 'work' },
+  { id: 's3', subjectId: 'mmrjg', duration: 65, date: getRelativeDateStr(4), mode: 'work' },
+  { id: 's4', subjectId: 'dfs', duration: 45, date: getRelativeDateStr(3), mode: 'work' },
+  { id: 's5', subjectId: 'cpp', duration: 80, date: getRelativeDateStr(2), mode: 'work' },
+  { id: 's6', subjectId: 'dfs', duration: 55, date: getRelativeDateStr(1), mode: 'work' },
+  { id: 's7', subjectId: 'cpp', duration: 40, date: getRelativeDateStr(0), mode: 'work' },
 ];
 
 export const INITIAL_HABITS: Habit[] = [

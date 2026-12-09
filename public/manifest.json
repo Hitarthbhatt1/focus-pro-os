@@ -1,20 +1,31 @@
 {
-  "short_name": "Focus",
-  "name": "Focus Productivity",
-  "icons": [
-    {
-      "src": "https://picsum.photos/seed/focus/192/192",
-      "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "https://picsum.photos/seed/focus/512/512",
-      "type": "image/png",
-      "sizes": "512x512"
-    }
-  ],
-  "start_url": ".",
+  "id": "/",
+  "name": "Focus Pro — Student Life OS",
+  "short_name": "FocusPro",
+  "description": "Comprehensive offline-first student life operating system for Windows, macOS, iOS, and Android.",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "theme_color": "#0a0a0a",
-  "background_color": "#0a0a0a"
+  "background_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }

@@ -1,4 +1,6 @@
 import { ClassCheckInModal } from './components/ClassCheckInModal';
+import { CrossPlatformAppModal } from './components/CrossPlatformAppModal';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { Popover, PopoverContent, PopoverTrigger } from './components/ui/popover';
 
@@ -301,6 +303,8 @@ function FocusApp({ currentUser }: { currentUser: any }) {
   const [isHabitModalOpen, setIsHabitModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false);
+  const [isCrossPlatformModalOpen, setIsCrossPlatformModalOpen] = useState(false);
+  const { isInstallable, isInstalled, isOnline, install: installPWA } = usePWAInstall();
   const [dailySummary, setDailySummary] = useState('');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   
@@ -981,6 +985,20 @@ function FocusApp({ currentUser }: { currentUser: any }) {
     // Start pomodoro directly
         setIsFocusModalOpen(true);
     addNotification(`Focus session started: ${topic}`);
+  };
+
+  const addStudySession = (subjectId: string, duration: number, customDate?: string) => {
+    const todayStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+    const newSession: StudySession = {
+      id: `session_${Date.now()}`,
+      subjectId: subjectId || 'dfs',
+      duration: Math.max(1, duration),
+      date: customDate || todayStr,
+      mode: 'work'
+    };
+    setStudySessions(prev => [newSession, ...prev]);
+    gainXP(50);
+    addNotification(`Logged ${duration}m focus session (+50 XP)`);
   };
 
   const addSubject = (name: string, resourceLink?: string) => {
@@ -1701,10 +1719,27 @@ function FocusApp({ currentUser }: { currentUser: any }) {
         </div>
       </ScrollArea>
 
-      <div className="px-4 mt-auto pt-6">
+      <div className="px-4 mt-auto pt-6 space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            setIsCrossPlatformModalOpen(true);
+            setIsSidebarOpen(false);
+          }}
+          className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold transition-all"
+        >
+          <span className="flex items-center gap-2">
+            <Download size={15} />
+            PC (.exe) / Mac / Mobile
+          </span>
+          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20">
+            Get App
+          </span>
+        </button>
+
         <SidebarLink icon={SettingsIcon} label="Settings" active={activeTab === 'Settings'} onClick={() => { setActiveTab('Settings'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
         
-        <div className="mt-6 p-4 rounded-2xl bg-muted/30 border border-border/50">
+        <div className="mt-4 p-4 rounded-2xl bg-muted/30 border border-border/50">
           <div className="flex items-center justify-between mb-2">
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Weekly Goal</p>
             <span className="text-xs font-bold">{weeklyProgress}%</span>
@@ -1876,9 +1911,29 @@ function FocusApp({ currentUser }: { currentUser: any }) {
                 </form>
               </div>
 
+              <Button
+                variant="outline"
+                onClick={() => setIsCrossPlatformModalOpen(true)}
+                className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 flex items-center gap-2 px-3.5 shadow-sm h-11 font-bold text-xs transition-transform active:scale-95"
+                title="Download & Install Focus Pro on Windows (.exe), macOS (.dmg), Android & iOS"
+              >
+                <Download size={15} />
+                <span className="hidden sm:inline">PC / Mac / Mobile App</span>
+              </Button>
+
+              {isInstallable && !isInstalled && (
+                <Button
+                  onClick={installPWA}
+                  className="rounded-full bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5 px-3.5 shadow-sm h-11 font-bold text-xs"
+                >
+                  <Sparkles size={14} />
+                  <span>Install Now</span>
+                </Button>
+              )}
+
               <Button 
                 onClick={() => setIsTaskModalOpen(true)}
-                className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hidden md:flex items-center gap-2 px-4 shadow-sm h-11 transition-transform active:scale-95 ml-2"
+                className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hidden md:flex items-center gap-2 px-4 shadow-sm h-11 transition-transform active:scale-95 ml-1"
               >
                 <Plus size={16} /> Quick Add
               </Button>
@@ -1984,6 +2039,8 @@ function FocusApp({ currentUser }: { currentUser: any }) {
             startFocusSession={startFocusSession}
             notes={notes}
             addNote={addNote}
+            addStudySession={addStudySession}
+            exams={exams}
           />
         ) : activeTab === 'Habit Tracker' ? (
           <HabitTracker 
@@ -2702,6 +2759,16 @@ function FocusApp({ currentUser }: { currentUser: any }) {
         onDidNotHappen={handleCheckInDidNotHappen}
         onPauseSubject={handlePauseSubject}
       />
+      <CrossPlatformAppModal
+        isOpen={isCrossPlatformModalOpen}
+        onClose={() => setIsCrossPlatformModalOpen(false)}
+      />
+      {!isOnline && (
+        <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-xl">
+          <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+          Offline Mode — Using cached local workspace data.
+        </div>
+      )}
       <AIAssistant 
         onAction={handleLocalAction} 
         theme={theme} 
