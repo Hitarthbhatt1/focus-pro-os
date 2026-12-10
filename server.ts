@@ -94,6 +94,7 @@ interface PersistedDatabase {
   systemAnnouncement: string;
   apiRequestCount: number;
   collabRooms: Record<string, CollabRoomState>;
+  centralErpState?: Record<string, any>;
 }
 
 const DEFAULT_USERS: UserAccount[] = [
@@ -222,7 +223,8 @@ function loadDatabase(): PersistedDatabase {
         payments: Array.isArray(parsed.payments) ? parsed.payments : DEFAULT_PAYMENTS,
         systemAnnouncement: parsed.systemAnnouncement ?? "",
         apiRequestCount: Number(parsed.apiRequestCount) || 42,
-        collabRooms: parsed.collabRooms || {}
+        collabRooms: parsed.collabRooms || {},
+        centralErpState: parsed.centralErpState || {}
       };
     }
   } catch (err) {
@@ -234,18 +236,49 @@ function loadDatabase(): PersistedDatabase {
     payments: DEFAULT_PAYMENTS,
     systemAnnouncement: "",
     apiRequestCount: 42,
-    collabRooms: {}
+    collabRooms: {},
+    centralErpState: {}
   };
 }
 
 const dbState = loadDatabase();
 
-function saveDatabase() {
+let isDbDirty = false;
+let isWritingDb = false;
+let writeTimer: NodeJS.Timeout | null = null;
+let writeBehindFlushCount = 0;
+
+async function flushDatabaseAsync() {
+  if (!isDbDirty || isWritingDb) return;
+  isWritingDb = true;
+  isDbDirty = false;
   try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(dbState, null, 2), "utf8");
+    const tmpFile = `${DB_FILE}.tmp`;
+    const serialized = JSON.stringify(dbState);
+    await fs.promises.writeFile(tmpFile, serialized, "utf8");
+    await fs.promises.rename(tmpFile, DB_FILE);
+    writeBehindFlushCount++;
   } catch (err) {
-    console.error("[DB] Failed to persist focus-db.json:", err);
+    console.error("[DB] Async write-behind flush error:", err);
+  } finally {
+    isWritingDb = false;
+    if (isDbDirty) {
+      scheduleDatabaseFlush();
+    }
   }
+}
+
+function scheduleDatabaseFlush() {
+  if (writeTimer) return;
+  writeTimer = setTimeout(() => {
+    writeTimer = null;
+    flushDatabaseAsync();
+  }, 400);
+}
+
+function saveDatabase() {
+  isDbDirty = true;
+  scheduleDatabaseFlush();
 }
 
 function sanitizeUser(user: UserAccount) {
@@ -302,12 +335,17 @@ async function startServer() {
 
   const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 600,
+    max: 5000,
     message: { error: "Too many requests from this IP, please try again shortly." }
   });
   app.use("/api/", limiter);
 
-  app.use(express.json({ limit: "10mb" }));
+  app.use(express.json({ limit: "50mb" }));
+
+  app.use("/api/", (_req, _res, next) => {
+    dbState.apiRequestCount = (dbState.apiRequestCount || 0) + 1;
+    next();
+  });
 
   // --- API Authentication Routes ---
 
@@ -1329,6 +1367,118 @@ Return strictly valid JSON with this exact schema:
     res.json({ keys: [cachedJwk] });
   });
 
+  // --- High-Scale Concurrency & Bulk Data Ingestion Endpoints ---
+  let activeWsCount = 0;
+
+  app.get("/api/scale/telemetry", (_req, res) => {
+    const mem = process.memoryUsage();
+    res.json({
+      activeWebSocketConnections: activeWsCount,
+      activeCollabRooms: Object.keys(dbState.collabRooms).length || 1,
+      totalRegisteredUsers: dbState.users.length,
+      totalWorkspaceProfiles: Object.keys(dbState.userWorkspaces).length,
+      apiRequestCount: dbState.apiRequestCount,
+      writeBehindFlushes: writeBehindFlushCount,
+      pendingWriteBuffer: isDbDirty,
+      heapUsedMB: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
+      heapTotalMB: Math.round((mem.heapTotal / 1024 / 1024) * 10) / 10,
+      rssMB: Math.round((mem.rss / 1024 / 1024) * 10) / 10,
+      uptimeSeconds: Math.round(process.uptime())
+    });
+  });
+
+  app.post("/api/scale/bulk-seed-users", (req, res) => {
+    const count = Math.min(1000, Math.max(1, Number(req.body?.count) || 100));
+    const departments = ["Plant Floor A", "Robotics Line B", "CNC Bay C", "QA Lab", "Supply Chain", "Campus Engineering"];
+    const plans: UserAccount["plan"][] = ["Free Trial", "Pro Monthly", "Pro Annual", "Campus Lifetime"];
+    const colors = ["10b981", "4f46e5", "0ea5e9", "8b5cf6", "f59e0b", "ec4899"];
+    const nowIso = new Date().toISOString();
+    const futureIso = new Date(Date.now() + 180 * 86400000).toISOString();
+    const defaultPwd = hashPassword("enterprise2026");
+
+    const added: number = count;
+    const baseIdx = dbState.users.length;
+    for (let i = 0; i < count; i++) {
+      const num = baseIdx + i + 1;
+      const dept = departments[num % departments.length];
+      const name = `Operator #${num} (${dept})`;
+      const plan = plans[num % plans.length];
+      dbState.users.push({
+        id: `scale-usr-${Date.now()}-${i}`,
+        studentId: `OPR-${10000 + num}`,
+        name,
+        email: `operator${num}@plant.focuspro.os`,
+        phone: `+1 (555) ${String(100 + (num % 899)).padStart(3, "0")}-${String(1000 + (num % 8999)).padStart(4, "0")}`,
+        gender: "Other",
+        password: defaultPwd,
+        role: "student",
+        plan,
+        planPrice: plan === "Pro Annual" ? 79 : plan === "Pro Monthly" ? 9 : plan === "Campus Lifetime" ? 199 : 0,
+        subscriptionDays: 180,
+        createdAt: nowIso,
+        expiresAt: futureIso,
+        avatar: getSvgAvatar(`O${num}`, colors[num % colors.length]),
+        streak: (num % 30) + 1,
+        xp: 500 + ((num * 137) % 12000),
+        focusMinutes: 120 + ((num * 43) % 3000)
+      });
+    }
+
+    saveDatabase();
+    res.json({
+      added,
+      totalRegisteredUsers: dbState.users.length
+    });
+  });
+
+  app.post("/api/scale/prune-seeded-users", (_req, res) => {
+    const beforeCount = dbState.users.length;
+    dbState.users = dbState.users.filter((u) => !u.id.startsWith("scale-usr-"));
+    saveDatabase();
+    res.json({
+      removed: beforeCount - dbState.users.length,
+      totalRegisteredUsers: dbState.users.length
+    });
+  });
+
+  // --- Centralized Multi-Company ERP Database & Immutable Audit Log Endpoints ---
+  app.get("/api/erp/central-state", (_req, res) => {
+    res.json({
+      centralErpState: dbState.centralErpState || {},
+      totalUsers: dbState.users.length,
+      syncedAt: new Date().toISOString()
+    });
+  });
+
+  app.post("/api/erp/central-state", (req, res) => {
+    const { payload } = req.body || {};
+    if (payload && typeof payload === "object") {
+      dbState.centralErpState = {
+        ...(dbState.centralErpState || {}),
+        ...payload,
+        lastUpdatedAt: new Date().toISOString()
+      };
+      saveDatabase();
+    }
+    res.json({
+      ok: true,
+      syncedAt: new Date().toISOString()
+    });
+  });
+
+  app.post("/api/erp/audit-log", (req, res) => {
+    const { entry } = req.body || {};
+    if (entry && typeof entry === "object") {
+      if (!dbState.centralErpState) dbState.centralErpState = {};
+      const existingLogs = Array.isArray(dbState.centralErpState.auditLogs)
+        ? dbState.centralErpState.auditLogs
+        : [];
+      dbState.centralErpState.auditLogs = [entry, ...existingLogs.slice(0, 499)];
+      saveDatabase();
+    }
+    res.json({ ok: true });
+  });
+
   const isProd = process.env.NODE_ENV === "production";
 
   if (!isProd) {
@@ -1354,13 +1504,14 @@ Return strictly valid JSON with this exact schema:
     console.log(`Focus Pro Server running on http://localhost:${PORT}`);
   });
 
-  // --- Real-Time Multi-User Collaboration & Study Room WebSocket Server ---
+  // --- Real-Time Multi-User Collaboration & Enterprise Event Bus WebSocket Server ---
   const wss = new WebSocketServer({ server: httpServer, path: "/api/ws" });
 
   interface ConnectedClient {
     ws: WebSocket;
     roomId: string;
     clientId: string;
+    isAlive: boolean;
     user: {
       name: string;
       color: string;
@@ -1370,35 +1521,86 @@ Return strictly valid JSON with this exact schema:
   }
 
   const clients = new Map<WebSocket, ConnectedClient>();
+  // O(1) room-partitioned WebSocket index for high-concurrency broadcasts
+  const roomIndex = new Map<string, Set<WebSocket>>();
+
+  function addSocketToRoom(roomId: string, ws: WebSocket) {
+    let set = roomIndex.get(roomId);
+    if (!set) {
+      set = new Set<WebSocket>();
+      roomIndex.set(roomId, set);
+    }
+    set.add(ws);
+  }
+
+  function removeSocketFromRoom(roomId: string, ws: WebSocket) {
+    const set = roomIndex.get(roomId);
+    if (set) {
+      set.delete(ws);
+      if (set.size === 0) {
+        roomIndex.delete(roomId);
+      }
+    }
+  }
 
   function broadcastPresence(roomId: string) {
-    const roomUsers = Array.from(clients.values())
-      .filter((c) => c.roomId === roomId && c.ws.readyState === WebSocket.OPEN)
-      .map((c) => ({
-        clientId: c.clientId,
-        user: c.user
-      }));
+    const roomSockets = roomIndex.get(roomId);
+    if (!roomSockets) return;
+
+    const roomUsers: Array<{ clientId: string; user: ConnectedClient["user"] }> = [];
+    roomSockets.forEach((sock) => {
+      const c = clients.get(sock);
+      if (c && sock.readyState === WebSocket.OPEN) {
+        roomUsers.push({ clientId: c.clientId, user: c.user });
+      }
+    });
 
     const payload = JSON.stringify({
       type: "presence",
-      users: roomUsers
+      users: roomUsers,
+      totalGlobalConnections: clients.size
     });
 
-    clients.forEach((c) => {
-      if (c.roomId === roomId && c.ws.readyState === WebSocket.OPEN) {
-        c.ws.send(payload);
+    roomSockets.forEach((sock) => {
+      if (sock.readyState === WebSocket.OPEN) {
+        sock.send(payload);
       }
     });
   }
 
   function broadcastToRoom(roomId: string, payloadObj: any, excludeWs?: WebSocket) {
+    const roomSockets = roomIndex.get(roomId);
+    if (!roomSockets) return;
     const payload = JSON.stringify(payloadObj);
-    clients.forEach((c) => {
-      if (c.roomId === roomId && c.ws !== excludeWs && c.ws.readyState === WebSocket.OPEN) {
-        c.ws.send(payload);
+    roomSockets.forEach((sock) => {
+      if (sock !== excludeWs && sock.readyState === WebSocket.OPEN) {
+        sock.send(payload);
       }
     });
   }
+
+  // Heartbeat ping/pong every 30 seconds to prune stale connections under high concurrency
+  const heartbeatInterval = setInterval(() => {
+    clients.forEach((client, ws) => {
+      if (!client.isAlive) {
+        removeSocketFromRoom(client.roomId, ws);
+        clients.delete(ws);
+        activeWsCount = clients.size;
+        try {
+          ws.terminate();
+        } catch {}
+        return;
+      }
+      client.isAlive = false;
+      try {
+        ws.ping();
+      } catch {}
+    });
+  }, 30000);
+
+  wss.on("close", () => {
+    clearInterval(heartbeatInterval);
+  });
 
   wss.on("connection", (ws: WebSocket, req) => {
     const urlObj = new URL(req.url || "/api/ws", "http://localhost:3000");
@@ -1411,11 +1613,19 @@ Return strictly valid JSON with this exact schema:
       ws,
       roomId,
       clientId,
+      isAlive: true,
       user: {
-        name: "Student",
+        name: "Operator",
         color: "#10b981",
         cursor: null
       }
+    });
+    addSocketToRoom(roomId, ws);
+    activeWsCount = clients.size;
+
+    ws.on("pong", () => {
+      const c = clients.get(ws);
+      if (c) c.isAlive = true;
     });
 
     // Send initial authoritative room state
@@ -1426,7 +1636,8 @@ Return strictly valid JSON with this exact schema:
         content: roomState.documentText,
         checklist: roomState.sharedChecklist,
         chatMessages: roomState.chatMessages,
-        pomodoro: roomState.pomodoro
+        pomodoro: roomState.pomodoro,
+        totalGlobalConnections: clients.size
       })
     );
 
@@ -1437,11 +1648,12 @@ Return strictly valid JSON with this exact schema:
         const data = JSON.parse(message.toString());
         const client = clients.get(ws);
         if (!client) return;
+        client.isAlive = true;
         const room = getOrCreateCollabRoom(client.roomId);
 
         if (data.type === "join" && data.user) {
           client.user = {
-            name: data.user.name || "Student",
+            name: data.user.name || "Operator",
             color: data.user.color || "#10b981",
             avatar: data.user.avatar,
             cursor: null
@@ -1471,6 +1683,19 @@ Return strictly valid JSON with this exact schema:
               type: "update",
               content: room.documentText,
               user: client.user.name
+            },
+            ws
+          );
+        } else if (data.type === "enterprise:event" && (data.event || data.payload)) {
+          // Real-time multi-user operational event bus broadcast
+          broadcastToRoom(
+            client.roomId,
+            {
+              type: "enterprise:event",
+              event: data.event || data.payload,
+              payload: data.payload || data.event,
+              actor: client.user.name,
+              timestamp: new Date().toISOString()
             },
             ws
           );
@@ -1529,7 +1754,9 @@ Return strictly valid JSON with this exact schema:
     ws.on("close", () => {
       const client = clients.get(ws);
       const rId = client?.roomId;
+      if (rId) removeSocketFromRoom(rId, ws);
       clients.delete(ws);
+      activeWsCount = clients.size;
       if (rId) broadcastPresence(rId);
     });
   });

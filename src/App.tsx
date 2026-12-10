@@ -76,7 +76,13 @@ import {
   Package,
   ClipboardCheck,
   Factory,
-  Cpu
+  Cpu,
+  Database,
+  ShoppingCart,
+  Truck,
+  LifeBuoy,
+  FileText,
+  Globe
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -146,6 +152,7 @@ const ZenCenter = React.lazy(() => import('./components/ZenCenter'));
 const CareerEngine = React.lazy(() => import('./components/CareerEngine'));
 const CollaborativePad = React.lazy(() => import('./components/CollaborativePad').then(m => ({ default: m.CollaborativePad })));
 const BusinessOperationsHub = React.lazy(() => import('./components/BusinessOperationsHub').then(m => ({ default: m.BusinessOperationsHub })));
+const EnterpriseERPSuite = React.lazy(() => import('./components/EnterpriseERPSuite').then(m => ({ default: m.EnterpriseERPSuite })));
 const ClientPortalView = React.lazy(() => import('./components/ClientPortalView').then(m => ({ default: m.ClientPortalView })));
 import { LocalEngineResponse } from './services/LocalAIEngine';
 
@@ -1752,11 +1759,28 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
 
           {workspaceMode !== 'student' && (
             <div>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Enterprise ERP (12 Modules)</p>
+              <div className="space-y-1">
+                <SidebarLink icon={Globe} label="Enterprise ERP Suite" active={activeTab === 'Enterprise ERP Suite'} onClick={() => { setActiveTab('Enterprise ERP Suite'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={12} />
+                <SidebarLink icon={Users} label="HR & Payroll" active={activeTab === 'HR & Payroll'} onClick={() => { setActiveTab('HR & Payroll'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={ShoppingCart} label="Sales & Quotations" active={activeTab === 'Sales & Quotations'} onClick={() => { setActiveTab('Sales & Quotations'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Truck} label="Purchase & Vendors" active={activeTab === 'Purchase & Vendors'} onClick={() => { setActiveTab('Purchase & Vendors'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Megaphone} label="Marketing & Campaigns" active={activeTab === 'Marketing & Campaigns'} onClick={() => { setActiveTab('Marketing & Campaigns'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={LifeBuoy} label="Support & Helpdesk" active={activeTab === 'Support & Helpdesk'} onClick={() => { setActiveTab('Support & Helpdesk'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={FileText} label="Document Management" active={activeTab === 'Document Management'} onClick={() => { setActiveTab('Document Management'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Lock} label="ERP Admin & RBAC" active={activeTab === 'ERP Admin & RBAC'} onClick={() => { setActiveTab('ERP Admin & RBAC'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+              </div>
+            </div>
+          )}
+
+          {workspaceMode !== 'student' && (
+            <div>
               <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Industrial ERP &amp; Plant</p>
               <div className="space-y-1">
                 <SidebarLink icon={Factory} label="Production & MES" active={activeTab === 'Production & MES'} onClick={() => { setActiveTab('Production & MES'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={workOrders.filter(w => w.status === 'In Production').length || undefined} />
                 <SidebarLink icon={Cpu} label="Plant & Machine OEE" active={activeTab === 'Plant & Machine OEE'} onClick={() => { setActiveTab('Plant & Machine OEE'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={machines.filter(m => m.status === 'Maintenance' || m.status === 'Fault').length || undefined} />
                 <SidebarLink icon={ShieldCheck} label="Quality Control" active={activeTab === 'Quality Control'} onClick={() => { setActiveTab('Quality Control'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Database} label="Scale & Bulk Engine" active={activeTab === 'Scale & Bulk Engine'} onClick={() => { setActiveTab('Scale & Bulk Engine'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
               </div>
             </div>
           )}
@@ -2148,7 +2172,43 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
             onAddTransaction={addTransaction}
             onAddTask={addTask}
           />
-        ) : activeTab === 'Production & MES' || activeTab === 'Plant & Machine OEE' || activeTab === 'Quality Control' || activeTab === 'Clients & CRM' || activeTab === 'Invoices & Billing' || activeTab === 'Inventory & Assets' || activeTab === 'Team & SOPs' ? (
+        ) : activeTab === 'Enterprise ERP Suite' || activeTab === 'HR & Payroll' || activeTab === 'Sales & Quotations' || activeTab === 'Purchase & Vendors' || activeTab === 'Marketing & Campaigns' || activeTab === 'Support & Helpdesk' || activeTab === 'Document Management' || activeTab === 'ERP Admin & RBAC' ? (
+          <EnterpriseERPSuite
+            initialModule={
+              activeTab === 'HR & Payroll'
+                ? 'hr'
+                : activeTab === 'Sales & Quotations'
+                ? 'sales'
+                : activeTab === 'Purchase & Vendors'
+                ? 'purchase'
+                : activeTab === 'Marketing & Campaigns'
+                ? 'marketing'
+                : activeTab === 'Support & Helpdesk'
+                ? 'support'
+                : activeTab === 'Document Management'
+                ? 'documents'
+                : activeTab === 'ERP Admin & RBAC'
+                ? 'admin'
+                : 'analytics'
+            }
+            currentUser={currentUser}
+            clients={clients}
+            setClients={setClients}
+            invoices={invoices}
+            setInvoices={setInvoices}
+            inventory={inventory}
+            setInventory={setInventory}
+            team={team}
+            setTeam={setTeam}
+            projects={projects}
+            setProjects={setProjects}
+            transactions={transactions}
+            onAddTransaction={addTransaction}
+            budgets={budgets}
+            onAddTask={addTask}
+            onNavigateTab={setActiveTab}
+          />
+        ) : activeTab === 'Production & MES' || activeTab === 'Plant & Machine OEE' || activeTab === 'Quality Control' || activeTab === 'Scale & Bulk Engine' || activeTab === 'Clients & CRM' || activeTab === 'Invoices & Billing' || activeTab === 'Inventory & Assets' || activeTab === 'Team & SOPs' ? (
           <BusinessOperationsHub
             initialSection={
               activeTab === 'Production & MES'
@@ -2157,6 +2217,8 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
                 ? 'machines'
                 : activeTab === 'Quality Control'
                 ? 'quality'
+                : activeTab === 'Scale & Bulk Engine'
+                ? 'scale'
                 : activeTab === 'Invoices & Billing'
                 ? 'invoices'
                 : activeTab === 'Inventory & Assets'

@@ -461,5 +461,138 @@ export interface QualityInspectionLog {
   timestamp: string;
 }
 
+export interface ERPCompanyEntity {
+  id: string;
+  code: string;
+  name: string;
+  industry: string;
+  currency: string;
+  taxId: string;
+  headquarters: string;
+  status: 'Active' | 'Consolidated';
+}
+
+export interface HRLeaveAttendanceRecord {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  companyId: string;
+  date: string;
+  checkInTime: string;
+  attendanceStatus: 'Present' | 'Remote' | 'On Leave' | 'Late';
+  leaveType?: 'None' | 'Annual Leave' | 'Sick Leave' | 'Academic Leave';
+  leaveDays: number;
+  leaveApproval: 'Approved' | 'Pending' | 'N/A';
+  payrollStatus: 'Processed' | 'Scheduled' | 'On Hold';
+  netPay: number;
+}
+
+export interface SalesOrderQuote {
+  id: string;
+  orderNumber: string;
+  companyId: string;
+  clientName: string;
+  type: 'Quotation' | 'Sales Order';
+  status: 'Draft Quote' | 'Sent Quote' | 'Confirmed Order' | 'Fulfilled' | 'Invoiced';
+  itemsSummary: string;
+  totalAmount: number;
+  taxAmount: number;
+  salesRep: string;
+  createdAt: string;
+  validUntil: string;
+}
+
+export interface PurchaseOrderVendor {
+  id: string;
+  poNumber: string;
+  companyId: string;
+  vendorName: string;
+  vendorCategory: 'Raw Materials' | 'Semiconductors & PCB' | 'Cloud & SaaS' | 'Logistics & Freight' | 'Industrial Tooling';
+  itemsSummary: string;
+  totalCost: number;
+  status: 'Draft PO' | 'Ordered' | 'Received' | 'Paid';
+  paymentDueDate: string;
+  warehouse: string;
+}
+
+export interface MarketingCampaign {
+  id: string;
+  campaignCode: string;
+  companyId: string;
+  name: string;
+  channel: 'Email Marketing' | 'LinkedIn B2B' | 'Search SEM' | 'Trade Show' | 'Product Webinar';
+  status: 'Active' | 'Scheduled' | 'Completed' | 'Paused';
+  budget: number;
+  spend: number;
+  emailsSent: number;
+  openRatePercent: number;
+  leadsGenerated: number;
+  roiPercent: number;
+}
+
+export interface SupportTicket {
+  id: string;
+  ticketNumber: string;
+  companyId: string;
+  customerName: string;
+  subject: string;
+  category: 'Technical Issue' | 'Billing & Invoice' | 'SLA Complaint' | 'Feature Request' | 'Hardware Warranty';
+  priority: 'Low' | 'Medium' | 'High' | 'Critical';
+  status: 'Open' | 'In Progress' | 'Waiting on Customer' | 'Resolved';
+  assignedAgent: string;
+  slaHoursRemaining: number;
+  createdAt: string;
+  resolutionNotes?: string;
+}
+
+export interface EnterpriseDocument {
+  id: string;
+  docCode: string;
+  companyId: string;
+  title: string;
+  category: 'Contract & SLA' | 'Financial Audit' | 'ISO & Engineering Spec' | 'HR Policy' | 'Vendor Agreement';
+  version: string;
+  accessLevel: 'Public Internal' | 'Department Only' | 'Confidential RBAC' | 'Executive Only';
+  owner: string;
+  updatedAt: string;
+  fileSize: string;
+  history: { version: string; updatedBy: string; date: string; changeNote: string }[];
+}
+
+export interface ERPRolePermission {
+  roleId: string;
+  roleName: string;
+  description: string;
+  modulesAccess: string[];
+  canWrite: boolean;
+  canApproveFinancials: boolean;
+  canExportData: boolean;
+  canManageUsers: boolean;
+}
+
+export interface ERPWorkflowRule {
+  id: string;
+  name: string;
+  trigger: string;
+  condition: string;
+  action: string;
+  enabled: boolean;
+  lastTriggeredAt: string;
+  executionCount: number;
+}
+
+export interface ERPAuditLogEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  role: string;
+  companyId: string;
+  module: string;
+  action: string;
+  severity: 'Info' | 'Warning' | 'Security';
+}
+
+
 
 

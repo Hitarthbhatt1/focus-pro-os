@@ -788,6 +788,13 @@ const Dashboard = ({
             Daily Briefing
           </Button>
           <Button
+            onClick={() => setActiveTab('Enterprise ERP Suite')}
+            className="h-10 px-4 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            <Factory size={15} className="mr-1.5" />
+            12-Module ERP Suite
+          </Button>
+          <Button
             variant="outline"
             onClick={() =>
               setActiveTab(
@@ -800,7 +807,7 @@ const Dashboard = ({
             }
             className="h-10 px-4 rounded-xl font-bold text-xs"
           >
-            <Factory size={15} className="mr-1.5 text-amber-500" />
+            <Cpu size={15} className="mr-1.5 text-amber-500" />
             {workspaceMode === 'industrial'
               ? 'MES Floor Deck'
               : workspaceMode === 'business'
@@ -809,6 +816,51 @@ const Dashboard = ({
           </Button>
         </div>
       </div>
+
+      {/* Unified 12-Module Enterprise ERP Suite Quick Launch Strip */}
+      {workspaceMode !== 'student' && (
+        <div className="p-4 rounded-2xl bg-card border border-emerald-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[11px] font-extrabold uppercase tracking-wider">
+                Unified 12-Module ERP Core
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Multi-Company · RBAC Permissions · Real-Time WebSockets · Workflow Automation · Immutable Audit Log
+              </span>
+            </div>
+            <h2 className="text-sm font-extrabold">
+              Complete Enterprise Resource Planning across HR, Finance, CRM, Projects, Inventory, Sales, Purchase, Marketing, Support, Analytics, Documents &amp; Admin
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {[
+              { label: 'ERP Command Deck', tab: 'Enterprise ERP Suite' },
+              { label: 'HR & Payroll', tab: 'HR & Payroll' },
+              { label: 'Sales & Quotes', tab: 'Sales & Quotations' },
+              { label: 'Purchase & POs', tab: 'Purchase & Vendors' },
+              { label: 'Marketing', tab: 'Marketing & Campaigns' },
+              { label: 'Support SLA', tab: 'Support & Helpdesk' },
+              { label: 'Documents', tab: 'Document Management' },
+              { label: 'Admin & RBAC', tab: 'ERP Admin & RBAC' }
+            ].map((item, idx) => (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => setActiveTab(item.tab)}
+                className={cn(
+                  'px-3 py-1.5 rounded-xl text-xs font-bold transition-all border',
+                  idx === 0
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                    : 'bg-background hover:border-emerald-500/50 border-border text-foreground'
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Industrial Plant, MES & Machine OEE Telemetry Strip (Shown in All-in-One and Industrial modes) */}
       {(workspaceMode === 'all' || workspaceMode === 'industrial') && (

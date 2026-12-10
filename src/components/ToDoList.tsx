@@ -23,7 +23,10 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Layers
+  Layers,
+  Database,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
 import { Task, TaskStatus, TaskPriority } from '../types';
@@ -102,6 +105,10 @@ const ToDoList = ({
   const [isSmartSortEnabled, setIsSmartSortEnabled] = React.useState(false);
   const [localSearch, setLocalSearch] = React.useState('');
   const [selectedTasks, setSelectedTasks] = React.useState<Set<string>>(new Set());
+
+  // High-volume windowed pagination state (keeps DOM fast with 1,000+ tasks)
+  const [currentPage, setCurrentPage] = React.useState<number>(1);
+  const [pageSize, setPageSize] = React.useState<number>(25);
 
   // Persistent custom categories shared with TaskModal
   const [customCategories, setCustomCategories] = useLocalStorage<string[]>('custom_task_categories', [
@@ -278,15 +285,23 @@ const ToDoList = ({
   const handleBatchDelete = () => {
     const count = selectedTasks.size;
     if (count === 0) return;
-    selectedTasks.forEach((id) => deleteTask(id));
+    if (reorderTasks) {
+      reorderTasks(tasks.filter((t) => !selectedTasks.has(t.id)));
+    } else {
+      selectedTasks.forEach((id) => deleteTask(id));
+    }
     setSelectedTasks(new Set());
-    toast.success(`Deleted ${count} selected task${count > 1 ? 's' : ''}`);
+    toast.success(`Deleted ${count} selected task${count > 1 ? 's' : ''} in 1 atomic batch`);
   };
 
   const handleBatchStatusUpdate = (targetStatus: TaskStatus) => {
     const count = selectedTasks.size;
     if (count === 0) return;
-    if (updateTask) {
+    if (reorderTasks) {
+      reorderTasks(
+        tasks.map((t) => (selectedTasks.has(t.id) ? { ...t, status: targetStatus } : t))
+      );
+    } else if (updateTask) {
       tasks
         .filter((t) => selectedTasks.has(t.id))
         .forEach((t) => {
@@ -310,30 +325,95 @@ const ToDoList = ({
 
   const handleBatchPriorityUpdate = (targetPriority: TaskPriority) => {
     const count = selectedTasks.size;
-    if (count === 0 || !updateTask) return;
-    tasks
-      .filter((t) => selectedTasks.has(t.id))
-      .forEach((t) => {
-        updateTask({
-          ...t,
-          priority: targetPriority,
-          xpReward: PRIORITY_VISUALS[targetPriority].xp
+    if (count === 0) return;
+    if (reorderTasks) {
+      reorderTasks(
+        tasks.map((t) =>
+          selectedTasks.has(t.id)
+            ? { ...t, priority: targetPriority, xpReward: PRIORITY_VISUALS[targetPriority].xp }
+            : t
+        )
+      );
+    } else if (updateTask) {
+      tasks
+        .filter((t) => selectedTasks.has(t.id))
+        .forEach((t) => {
+          updateTask({
+            ...t,
+            priority: targetPriority,
+            xpReward: PRIORITY_VISUALS[targetPriority].xp
+          });
         });
-      });
+    }
     setSelectedTasks(new Set());
     toast.success(`Set priority to "${targetPriority}" for ${count} task${count > 1 ? 's' : ''}`);
   };
 
   const handleBatchCategoryUpdate = (targetCategory: string) => {
     const count = selectedTasks.size;
-    if (count === 0 || !updateTask || !targetCategory) return;
-    tasks
-      .filter((t) => selectedTasks.has(t.id))
-      .forEach((t) => {
-        updateTask({ ...t, category: targetCategory });
-      });
+    if (count === 0 || !targetCategory) return;
+    if (reorderTasks) {
+      reorderTasks(
+        tasks.map((t) => (selectedTasks.has(t.id) ? { ...t, category: targetCategory } : t))
+      );
+    } else if (updateTask) {
+      tasks
+        .filter((t) => selectedTasks.has(t.id))
+        .forEach((t) => {
+          updateTask({ ...t, category: targetCategory });
+        });
+    }
     setSelectedTasks(new Set());
     toast.success(`Moved ${count} task${count > 1 ? 's' : ''} to "${targetCategory}"`);
+  };
+
+  const handleBulkGenerateTasks = (count = 200) => {
+    if (!reorderTasks) return;
+    const t0 = performance.now();
+    const titles = [
+      'Inspect CNC Spindle Vibration Telemetry',
+      'Calibrate SMT Pick-and-Place Optical Nozzle',
+      'Review ISO-9001 Batch Quality Tolerance Log',
+      'Complete System Architecture Load-Testing Lab',
+      'Audit Warehouse Spare-Part Safety Stock Thresholds',
+      'Prepare Enterprise Client Q3 SLA Deliverable',
+      'Optimize Database Write-Behind Coalescing Queue',
+      'Verify Shift-B Autonomous AGV Routing Protocol'
+    ];
+    const categories = ['Industrial', 'Production', 'Operations', 'Academic', 'Coding & DSA', 'Clients'];
+    const priorities: TaskPriority[] = ['High', 'Medium', 'Low'];
+    const statuses: TaskStatus[] = ['Not started', 'In progress', 'Urgent', 'Completed'];
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    const generated: Task[] = Array.from({ length: count }, (_, idx) => {
+      const prio = priorities[idx % priorities.length];
+      return {
+        id: `bulk-task-${Date.now()}-${idx}`,
+        title: `${titles[idx % titles.length]} [Batch #${tasks.length + idx + 1}]`,
+        status: statuses[idx % statuses.length],
+        priority: prio,
+        date: todayStr,
+        dueDate: new Date(Date.now() + ((idx % 12) + 1) * 86400000).toISOString().split('T')[0],
+        estimatedDuration: 15 + ((idx * 5) % 45),
+        category: categories[idx % categories.length],
+        subCategory: `LOT-${100 + (idx % 20)}`,
+        xpReward: PRIORITY_VISUALS[prio].xp,
+        subtasks: []
+      };
+    });
+
+    reorderTasks([...generated, ...tasks]);
+    const elapsed = Math.round(performance.now() - t0);
+    toast.success(`Injected +${count} tasks in ${elapsed}ms (Windowed pagination active)`);
+  };
+
+  const handlePruneBulkTasks = () => {
+    if (!reorderTasks) return;
+    const remaining = tasks.filter((t) => !t.id.startsWith('bulk-task-'));
+    const removed = tasks.length - remaining.length;
+    reorderTasks(remaining);
+    setSelectedTasks(new Set());
+    toast.success(`Pruned ${removed} synthetic bulk tasks.`);
   };
 
   const cycleTaskPriority = (task: Task) => {
@@ -480,9 +560,31 @@ const ToDoList = ({
     isFiltering
   ]);
 
-  const handleReorder = (newTasks: Task[]) => {
-    if (!isFiltering && reorderTasks) {
-      reorderTasks(newTasks);
+  // Reset to page 1 when filters or search change
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    localSearch,
+    statusFilter,
+    priorityFilter,
+    categoryFilter,
+    subCategoryFilter,
+    quickWinFilter,
+    isSmartSortEnabled,
+    pageSize
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSortedTasks.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedTasks = React.useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredAndSortedTasks.slice(start, start + pageSize);
+  }, [filteredAndSortedTasks, safePage, pageSize]);
+
+  const handleReorder = (newPagedTasks: Task[]) => {
+    if (!isFiltering && reorderTasks && filteredAndSortedTasks.length <= pageSize) {
+      reorderTasks(newPagedTasks);
     }
   };
 
@@ -1124,6 +1226,26 @@ const ToDoList = ({
               <option value="Medium">Medium</option>
               <option value="Low">Low</option>
             </select>
+            {reorderTasks && (
+              <button
+                type="button"
+                onClick={() => handleBulkGenerateTasks(200)}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 border border-amber-500/30 font-bold rounded-xl transition-all text-xs"
+                title="Stress-test high-volume task queue with +200 industrial & academic tasks"
+              >
+                <Database size={14} /> +200 Bulk Tasks
+              </button>
+            )}
+            {reorderTasks && tasks.some((t) => t.id.startsWith('bulk-task-')) && (
+              <button
+                type="button"
+                onClick={handlePruneBulkTasks}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 border border-rose-500/30 font-bold rounded-xl transition-all text-xs"
+                title="Remove synthetic bulk tasks"
+              >
+                <Trash2 size={14} /> Prune Bulk
+              </button>
+            )}
             <button
               onClick={() => setIsTaskModalOpen(true)}
               className={`w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 ${
@@ -1459,15 +1581,15 @@ const ToDoList = ({
         )}
 
         <div className="flex flex-col gap-2.5">
-          {!isFiltering && reorderTasks ? (
+          {!isFiltering && reorderTasks && filteredAndSortedTasks.length <= pageSize ? (
             <Reorder.Group
               axis="y"
-              values={filteredAndSortedTasks}
+              values={pagedTasks}
               onReorder={handleReorder}
               className="flex flex-col gap-2.5"
             >
               <AnimatePresence>
-                {filteredAndSortedTasks.map((task) => (
+                {pagedTasks.map((task) => (
                   <Reorder.Item key={task.id} value={task}>
                     {renderTaskItem(task)}
                   </Reorder.Item>
@@ -1476,19 +1598,9 @@ const ToDoList = ({
             </Reorder.Group>
           ) : (
             <div className="flex flex-col gap-2.5">
-              <AnimatePresence>
-                {filteredAndSortedTasks.map((task) => (
-                  <motion.div
-                    key={task.id}
-                    layout
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    {renderTaskItem(task)}
-                  </motion.div>
-                ))}
-              </AnimatePresence>
+              {pagedTasks.map((task) => (
+                <div key={task.id}>{renderTaskItem(task)}</div>
+              ))}
             </div>
           )}
           {filteredAndSortedTasks.length === 0 && searchQuery && (
@@ -1503,6 +1615,70 @@ const ToDoList = ({
             </div>
           )}
         </div>
+
+        {/* High-Speed Windowed Pagination Footer */}
+        {filteredAndSortedTasks.length > 0 && (
+          <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-muted-foreground font-mono tabular-nums">
+              <span>
+                Showing{' '}
+                <strong className="text-foreground">
+                  {((safePage - 1) * pageSize + 1).toLocaleString()}
+                </strong>
+                –
+                <strong className="text-foreground">
+                  {Math.min(filteredAndSortedTasks.length, safePage * pageSize).toLocaleString()}
+                </strong>{' '}
+                of{' '}
+                <strong className="text-foreground">
+                  {filteredAndSortedTasks.length.toLocaleString()}
+                </strong>{' '}
+                tasks
+              </span>
+              <span className="text-muted-foreground/40">·</span>
+              <span className="text-emerald-500 font-bold">60 FPS Windowed Queue</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-muted-foreground font-semibold flex items-center gap-1.5">
+                <span>Rows/page:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  className="h-7 px-2 rounded-lg bg-background border border-border text-xs font-mono font-bold text-foreground"
+                >
+                  {[25, 50, 100, 250].map((sz) => (
+                    <option key={sz} value={sz}>
+                      {sz}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="h-7 px-2.5 rounded-lg border border-border bg-background hover:bg-muted disabled:opacity-40 font-bold flex items-center gap-1"
+                >
+                  <ChevronLeft size={13} /> Prev
+                </button>
+                <span className="px-2.5 font-mono font-bold tabular-nums">
+                  Page {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="h-7 px-2.5 rounded-lg border border-border bg-background hover:bg-muted disabled:opacity-40 font-bold flex items-center gap-1"
+                >
+                  Next <ChevronRight size={13} />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

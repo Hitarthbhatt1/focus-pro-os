@@ -1,4 +1,4 @@
-import { Task, Habit, FocusItem, Subject, Assignment, Exam, TimetableEntry, FlashcardDeck, Note, ScheduleItem, HabitLog, Transaction, InternalMail, StudySession, PlacementApplication, ClientDeal, BusinessInvoice, InventoryItem, TeamMember, OperationSOP, Project, ClientPortalMessage, IndustrialWorkOrder, PlantMachineAsset, QualityInspectionLog } from './types';
+import { Task, Habit, FocusItem, Subject, Assignment, Exam, TimetableEntry, FlashcardDeck, Note, ScheduleItem, HabitLog, Transaction, InternalMail, StudySession, PlacementApplication, ClientDeal, BusinessInvoice, InventoryItem, TeamMember, OperationSOP, Project, ClientPortalMessage, IndustrialWorkOrder, PlantMachineAsset, QualityInspectionLog, ERPCompanyEntity, HRLeaveAttendanceRecord, SalesOrderQuote, PurchaseOrderVendor, MarketingCampaign, SupportTicket, EnterpriseDocument, ERPRolePermission, ERPWorkflowRule, ERPAuditLogEntry } from './types';
 
 export const INITIAL_TRANSACTIONS: Transaction[] = [
   { id: '1', title: 'Monthly Allowance', amount: 15000, type: 'income', category: 'Allowance', date: '2026-07-01' },
@@ -746,6 +746,464 @@ export const INITIAL_QA_LOGS: QualityInspectionLog[] = [
     timestamp: getRelativeDateStr(0)
   }
 ];
+
+export const INITIAL_ERP_COMPANIES: ERPCompanyEntity[] = [
+  {
+    id: 'comp-1',
+    code: 'APEX-IND',
+    name: 'Apex Industrial Manufacturing Ltd.',
+    industry: 'Robotics & Precision Manufacturing',
+    currency: 'INR',
+    taxId: 'GSTIN-24AABCA9011K1Z5',
+    headquarters: 'Ahmedabad & Pune Plant',
+    status: 'Active'
+  },
+  {
+    id: 'comp-2',
+    code: 'FPRO-SAAS',
+    name: 'Focus Pro Enterprise Cloud Inc.',
+    industry: 'Enterprise Software & AI Systems',
+    currency: 'INR',
+    taxId: 'GSTIN-27AAACF4412M1Z2',
+    headquarters: 'Bengaluru Tech Park',
+    status: 'Active'
+  },
+  {
+    id: 'comp-3',
+    code: 'NSTR-LOG',
+    name: 'Northstar Global Supply & Logistics',
+    industry: 'Warehousing & Cold-Chain Distribution',
+    currency: 'INR',
+    taxId: 'GSTIN-07AABCN8821P1Z9',
+    headquarters: 'Delhi NCR Freight Hub',
+    status: 'Active'
+  }
+];
+
+export const INITIAL_HR_ATTENDANCE: HRLeaveAttendanceRecord[] = [
+  {
+    id: 'hr-1',
+    employeeId: 'tm-1',
+    employeeName: 'Hitarth Bhatt',
+    department: 'Executive',
+    companyId: 'comp-1',
+    date: getRelativeDateStr(0),
+    checkInTime: '08:15',
+    attendanceStatus: 'Present',
+    leaveType: 'None',
+    leaveDays: 0,
+    leaveApproval: 'N/A',
+    payrollStatus: 'Processed',
+    netPay: 145000
+  },
+  {
+    id: 'hr-2',
+    employeeId: 'tm-2',
+    employeeName: 'Ananya Verma',
+    department: 'Operations',
+    companyId: 'comp-1',
+    date: getRelativeDateStr(0),
+    checkInTime: '08:50',
+    attendanceStatus: 'Present',
+    leaveType: 'None',
+    leaveDays: 0,
+    leaveApproval: 'N/A',
+    payrollStatus: 'Processed',
+    netPay: 88000
+  },
+  {
+    id: 'hr-3',
+    employeeId: 'tm-3',
+    employeeName: 'Liam O’Connor',
+    department: 'Engineering',
+    companyId: 'comp-2',
+    date: getRelativeDateStr(0),
+    checkInTime: '09:10',
+    attendanceStatus: 'Remote',
+    leaveType: 'Annual Leave',
+    leaveDays: 2,
+    leaveApproval: 'Pending',
+    payrollStatus: 'Scheduled',
+    netPay: 112000
+  },
+  {
+    id: 'hr-4',
+    employeeId: 'tm-4',
+    employeeName: 'Sophia Chen',
+    department: 'Quality & R&D',
+    companyId: 'comp-1',
+    date: getRelativeDateStr(0),
+    checkInTime: '--:--',
+    attendanceStatus: 'On Leave',
+    leaveType: 'Academic Leave',
+    leaveDays: 3,
+    leaveApproval: 'Approved',
+    payrollStatus: 'Processed',
+    netPay: 76000
+  }
+];
+
+export const INITIAL_SALES_ORDERS: SalesOrderQuote[] = [
+  {
+    id: 'so-1',
+    orderNumber: 'SO-2026-8801',
+    companyId: 'comp-1',
+    clientName: 'Apex Cloud Systems',
+    type: 'Sales Order',
+    status: 'Confirmed Order',
+    itemsSummary: '120x Industrial Servo Actuator Assembly + 24x Edge Telemetry Gateways',
+    totalAmount: 640000,
+    taxAmount: 115200,
+    salesRep: 'Ananya Verma',
+    createdAt: getRelativeDateStr(3),
+    validUntil: getRelativeDateStr(-15)
+  },
+  {
+    id: 'so-2',
+    orderNumber: 'QT-2026-8802',
+    companyId: 'comp-2',
+    clientName: 'Vanguard Retail Co.',
+    type: 'Quotation',
+    status: 'Sent Quote',
+    itemsSummary: 'Omnichannel ERP Warehouse License (250 Terminals) + Annual SLA',
+    totalAmount: 385000,
+    taxAmount: 69300,
+    salesRep: 'Hitarth Bhatt',
+    createdAt: getRelativeDateStr(1),
+    validUntil: getRelativeDateStr(-10)
+  },
+  {
+    id: 'so-3',
+    orderNumber: 'SO-2026-8803',
+    companyId: 'comp-3',
+    clientName: 'Northstar Logistics',
+    type: 'Sales Order',
+    status: 'Fulfilled',
+    itemsSummary: '40x Cold-Chain RFID Telemetry Nodes + Fleet Router Array',
+    totalAmount: 520000,
+    taxAmount: 93600,
+    salesRep: 'Ananya Verma',
+    createdAt: getRelativeDateStr(7),
+    validUntil: getRelativeDateStr(-5)
+  }
+];
+
+export const INITIAL_PURCHASE_ORDERS: PurchaseOrderVendor[] = [
+  {
+    id: 'po-1',
+    poNumber: 'PO-2026-3101',
+    companyId: 'comp-1',
+    vendorName: 'Bharat Precision Alloys & Titanium Ltd.',
+    vendorCategory: 'Raw Materials',
+    itemsSummary: '500 kg Aerospace-Grade 6061-T6 Billet Stock & Harmonic Bearings',
+    totalCost: 285000,
+    status: 'Ordered',
+    paymentDueDate: getRelativeDateStr(-7),
+    warehouse: 'Bay 1 — Tool Crib'
+  },
+  {
+    id: 'po-2',
+    poNumber: 'PO-2026-3102',
+    companyId: 'comp-1',
+    vendorName: 'Taiwan Semiconductor & SMT Components Co.',
+    vendorCategory: 'Semiconductors & PCB',
+    itemsSummary: '1,200x STM32H7 Industrial Microcontrollers + 4-Layer Immersion Gold PCBs',
+    totalCost: 410000,
+    status: 'Received',
+    paymentDueDate: getRelativeDateStr(-3),
+    warehouse: 'SMT Component Vault'
+  },
+  {
+    id: 'po-3',
+    poNumber: 'PO-2026-3103',
+    companyId: 'comp-2',
+    vendorName: 'Global Cloud Infrastructure & GPU Cluster Corp',
+    vendorCategory: 'Cloud & SaaS',
+    itemsSummary: 'Dedicated Multi-Region Kubernetes & High-Throughput DB Cluster',
+    totalCost: 145000,
+    status: 'Paid',
+    paymentDueDate: getRelativeDateStr(5),
+    warehouse: 'Cloud Admin Portal'
+  }
+];
+
+export const INITIAL_MARKETING_CAMPAIGNS: MarketingCampaign[] = [
+  {
+    id: 'mkt-1',
+    campaignCode: 'CMP-2026-Q3-01',
+    companyId: 'comp-1',
+    name: 'Industrial 4.0 Smart Plant OEE & Robotics Roadshow',
+    channel: 'Trade Show',
+    status: 'Active',
+    budget: 250000,
+    spend: 182000,
+    emailsSent: 18500,
+    openRatePercent: 44.8,
+    leadsGenerated: 142,
+    roiPercent: 318
+  },
+  {
+    id: 'mkt-2',
+    campaignCode: 'CMP-2026-Q3-02',
+    companyId: 'comp-2',
+    name: 'Enterprise ERP & Automated Supply Chain Executive Drip',
+    channel: 'Email Marketing',
+    status: 'Active',
+    budget: 95000,
+    spend: 64000,
+    emailsSent: 42000,
+    openRatePercent: 51.2,
+    leadsGenerated: 215,
+    roiPercent: 460
+  },
+  {
+    id: 'mkt-3',
+    campaignCode: 'CMP-2026-Q3-03',
+    companyId: 'comp-3',
+    name: 'B2B Supply Chain & Warehouse Automation Webinar Series',
+    channel: 'LinkedIn B2B',
+    status: 'Scheduled',
+    budget: 120000,
+    spend: 35000,
+    emailsSent: 11200,
+    openRatePercent: 39.5,
+    leadsGenerated: 78,
+    roiPercent: 245
+  }
+];
+
+export const INITIAL_SUPPORT_TICKETS: SupportTicket[] = [
+  {
+    id: 'tkt-1',
+    ticketNumber: 'TKT-9041',
+    companyId: 'comp-1',
+    customerName: 'Apex Cloud Systems',
+    subject: 'Modbus TCP Telemetry Webhook Rate Limit Adjustment',
+    category: 'Technical Issue',
+    priority: 'High',
+    status: 'In Progress',
+    assignedAgent: 'Liam O’Connor',
+    slaHoursRemaining: 3.5,
+    createdAt: getRelativeDateStr(0),
+    resolutionNotes: 'Upgrading customer tenant rate limit to 5,000 req/15m on edge gateway.'
+  },
+  {
+    id: 'tkt-2',
+    ticketNumber: 'TKT-9042',
+    companyId: 'comp-2',
+    customerName: 'Vanguard Retail Co.',
+    subject: 'Request for Multi-Warehouse GST Tax Split on Invoice INV-2026-103',
+    category: 'Billing & Invoice',
+    priority: 'Medium',
+    status: 'Open',
+    assignedAgent: 'Ananya Verma',
+    slaHoursRemaining: 8.0,
+    createdAt: getRelativeDateStr(1)
+  },
+  {
+    id: 'tkt-3',
+    ticketNumber: 'TKT-9043',
+    companyId: 'comp-3',
+    customerName: 'Northstar Logistics',
+    subject: 'Replacement Sensor Calibration Certificate for Cold-Chain Node #14',
+    category: 'Hardware Warranty',
+    priority: 'Critical',
+    status: 'Resolved',
+    assignedAgent: 'Sophia Chen',
+    slaHoursRemaining: 12.0,
+    createdAt: getRelativeDateStr(2),
+    resolutionNotes: 'Dispatched replacement ISO-calibrated probe and uploaded signed QA certificate.'
+  }
+];
+
+export const INITIAL_ERP_DOCUMENTS: EnterpriseDocument[] = [
+  {
+    id: 'doc-1',
+    docCode: 'DOC-ISO-9001-A',
+    companyId: 'comp-1',
+    title: 'ISO-9001:2026 Precision Robotics & CNC Tolerance Manual',
+    category: 'ISO & Engineering Spec',
+    version: 'v4.2',
+    accessLevel: 'Public Internal',
+    owner: 'Hitarth Bhatt',
+    updatedAt: getRelativeDateStr(1),
+    fileSize: '4.8 MB',
+    history: [
+      { version: 'v4.2', updatedBy: 'Hitarth Bhatt', date: getRelativeDateStr(1), changeNote: 'Added 5-Axis spindle thermal drift thresholds.' },
+      { version: 'v4.1', updatedBy: 'Sophia Chen', date: getRelativeDateStr(12), changeNote: 'Updated dielectric test voltage to 2.5 kV.' }
+    ]
+  },
+  {
+    id: 'doc-2',
+    docCode: 'DOC-SLA-2026-09',
+    companyId: 'comp-2',
+    title: 'Master Enterprise SaaS SLA & Multi-Tenant Security Addendum',
+    category: 'Contract & SLA',
+    version: 'v2.0',
+    accessLevel: 'Confidential RBAC',
+    owner: 'Ananya Verma',
+    updatedAt: getRelativeDateStr(3),
+    fileSize: '2.1 MB',
+    history: [
+      { version: 'v2.0', updatedBy: 'Ananya Verma', date: getRelativeDateStr(3), changeNote: 'Aligned 99.95% uptime SLA with 4-hour critical ticket response.' }
+    ]
+  },
+  {
+    id: 'doc-3',
+    docCode: 'DOC-FIN-Q3-AUD',
+    companyId: 'comp-1',
+    title: 'Consolidated Multi-Entity Q3 Tax, Payroll & Statutory Audit Report',
+    category: 'Financial Audit',
+    version: 'v1.4',
+    accessLevel: 'Executive Only',
+    owner: 'Hitarth Bhatt',
+    updatedAt: getRelativeDateStr(0),
+    fileSize: '6.3 MB',
+    history: [
+      { version: 'v1.4', updatedBy: 'Hitarth Bhatt', date: getRelativeDateStr(0), changeNote: 'Reconciled GST input tax credits across 3 company entities.' }
+    ]
+  }
+];
+
+export const INITIAL_ERP_ROLES: ERPRolePermission[] = [
+  {
+    roleId: 'role-super-admin',
+    roleName: 'Enterprise Super Admin',
+    description: 'Unrestricted multi-company control, RBAC administration, financial sign-off, and database backup.',
+    modulesAccess: ['HR', 'Finance', 'CRM', 'Projects', 'Inventory', 'Sales', 'Purchase', 'Marketing', 'Support', 'Analytics', 'Documents', 'Admin'],
+    canWrite: true,
+    canApproveFinancials: true,
+    canExportData: true,
+    canManageUsers: true
+  },
+  {
+    roleId: 'role-plant-ops',
+    roleName: 'Plant & Operations Director',
+    description: 'Full access to MES production, inventory warehouses, purchase orders, QA, and project milestones.',
+    modulesAccess: ['Inventory', 'Purchase', 'Projects', 'Support', 'Documents', 'Analytics'],
+    canWrite: true,
+    canApproveFinancials: true,
+    canExportData: true,
+    canManageUsers: false
+  },
+  {
+    roleId: 'role-hr-finance',
+    roleName: 'HR & Finance Controller',
+    description: 'Manages employee attendance, leave approvals, payroll disbursement, invoices, taxes, and budgets.',
+    modulesAccess: ['HR', 'Finance', 'Sales', 'Purchase', 'Analytics', 'Documents'],
+    canWrite: true,
+    canApproveFinancials: true,
+    canExportData: true,
+    canManageUsers: false
+  },
+  {
+    roleId: 'role-sales-crm',
+    roleName: 'Commercial Sales & Support Lead',
+    description: 'Manages CRM pipeline, quotations, sales orders, marketing campaigns, and customer support SLA tickets.',
+    modulesAccess: ['CRM', 'Sales', 'Marketing', 'Support', 'Documents'],
+    canWrite: true,
+    canApproveFinancials: false,
+    canExportData: true,
+    canManageUsers: false
+  },
+  {
+    roleId: 'role-auditor',
+    roleName: 'Compliance & Read-Only Auditor',
+    description: 'Read-only inspection of financial ledgers, ISO quality logs, document history, and security audit trails.',
+    modulesAccess: ['Finance', 'Inventory', 'Analytics', 'Documents', 'Admin'],
+    canWrite: false,
+    canApproveFinancials: false,
+    canExportData: true,
+    canManageUsers: false
+  }
+];
+
+export const INITIAL_ERP_WORKFLOWS: ERPWorkflowRule[] = [
+  {
+    id: 'wf-1',
+    name: 'Auto-Generate Purchase Order on Low Warehouse Stock',
+    trigger: 'Inventory SKU Quantity <= Min Stock Threshold',
+    condition: 'Warehouse status is Active & no open PO exists for SKU',
+    action: 'Create Draft Purchase Order & notify Procurement Lead',
+    enabled: true,
+    lastTriggeredAt: getRelativeDateStr(0),
+    executionCount: 19
+  },
+  {
+    id: 'wf-2',
+    name: 'Quote-to-Cash Invoice & Ledger Synchronization',
+    trigger: 'Sales Order Status -> Invoiced / Paid',
+    condition: 'Tax rate & client GSTIN verified',
+    action: 'Issue Business Invoice, post Income to Finance Ledger & log Audit Entry',
+    enabled: true,
+    lastTriggeredAt: getRelativeDateStr(1),
+    executionCount: 42
+  },
+  {
+    id: 'wf-3',
+    name: 'Critical Support Ticket SLA Escalation',
+    trigger: 'Support Ticket SLA Remaining < 4.0 Hours',
+    condition: 'Ticket Priority is Critical or High & Status != Resolved',
+    action: 'Assign High-Priority Task to Engineering On-Call & broadcast WebSocket alert',
+    enabled: true,
+    lastTriggeredAt: getRelativeDateStr(0),
+    executionCount: 11
+  },
+  {
+    id: 'wf-4',
+    name: 'HR Leave Approval -> Team Capacity & Payroll Sync',
+    trigger: 'HR Leave Request -> Approved',
+    condition: 'Employee status is Active',
+    action: 'Update Team Member status to On Leave & recalculate shift capacity',
+    enabled: true,
+    lastTriggeredAt: getRelativeDateStr(2),
+    executionCount: 27
+  }
+];
+
+export const INITIAL_ERP_AUDIT_LOGS: ERPAuditLogEntry[] = [
+  {
+    id: 'aud-1',
+    timestamp: `${getRelativeDateStr(0)} 09:42:11`,
+    actor: 'Hitarth Bhatt',
+    role: 'Enterprise Super Admin',
+    companyId: 'comp-1',
+    module: 'Administration',
+    action: 'Verified centralized write-behind database engine & multi-company RBAC matrix',
+    severity: 'Security'
+  },
+  {
+    id: 'aud-2',
+    timestamp: `${getRelativeDateStr(0)} 09:15:04`,
+    actor: 'Ananya Verma',
+    role: 'Commercial Sales & Support Lead',
+    companyId: 'comp-1',
+    module: 'Sales Management',
+    action: 'Converted Quotation QT-2026-8801 into Confirmed Sales Order SO-2026-8801 (₹6,40,000)',
+    severity: 'Info'
+  },
+  {
+    id: 'aud-3',
+    timestamp: `${getRelativeDateStr(0)} 08:50:29`,
+    actor: 'Workflow Engine',
+    role: 'System Automation',
+    companyId: 'comp-1',
+    module: 'Purchase Management',
+    action: 'Triggered rule [wf-1]: Created PO-2026-3101 for low-stock SKU LAB-ARD-08',
+    severity: 'Warning'
+  },
+  {
+    id: 'aud-4',
+    timestamp: `${getRelativeDateStr(1)} 17:30:00`,
+    actor: 'Sophia Chen',
+    role: 'Plant & Operations Director',
+    companyId: 'comp-1',
+    module: 'Document Management',
+    action: 'Published revision v4.2 of DOC-ISO-9001-A (Precision Robotics Tolerance Manual)',
+    severity: 'Info'
+  }
+];
+
 
 
 
