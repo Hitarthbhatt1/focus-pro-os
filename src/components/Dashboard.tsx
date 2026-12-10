@@ -32,7 +32,11 @@ import {
   ListTodo,
   BarChart3,
   CalendarClock,
-  Timer
+  Timer,
+  Factory,
+  Cpu,
+  Gauge,
+  ShieldCheck
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -63,7 +67,16 @@ import {
   StudySession,
   TaskPriority,
   FlashcardDeck,
-  Note
+  Note,
+  WorkspaceMode,
+  ClientDeal,
+  BusinessInvoice,
+  InventoryItem,
+  TeamMember,
+  OperationSOP,
+  IndustrialWorkOrder,
+  PlantMachineAsset,
+  QualityInspectionLog
 } from '../types';
 import { summarizeData, extractTasksFromText } from '../services/geminiService';
 import { ProblemDetectionService } from '../services/ProblemDetectionService';
@@ -127,6 +140,16 @@ interface DashboardProps {
   addNote?: (note: Omit<Note, 'id'>) => void;
   addStudySession?: (subjectId: string, duration: number, customDate?: string) => void;
   exams?: Exam[];
+  workspaceMode?: WorkspaceMode;
+  setWorkspaceMode?: (mode: WorkspaceMode) => void;
+  workOrders?: IndustrialWorkOrder[];
+  machines?: PlantMachineAsset[];
+  qaLogs?: QualityInspectionLog[];
+  clients?: ClientDeal[];
+  invoices?: BusinessInvoice[];
+  inventory?: InventoryItem[];
+  team?: TeamMember[];
+  sops?: OperationSOP[];
 }
 
 const Dashboard = ({
@@ -165,7 +188,17 @@ const Dashboard = ({
   notes = [],
   addNote,
   addStudySession,
-  exams = []
+  exams = [],
+  workspaceMode = 'all',
+  setWorkspaceMode,
+  workOrders = [],
+  machines = [],
+  qaLogs = [],
+  clients = [],
+  invoices = [],
+  inventory = [],
+  team = [],
+  sops = []
 }: DashboardProps) => {
   const [isExtracting, setIsExtracting] = useState(false);
   const [localNow, setLocalNow] = useState(new Date());
@@ -399,7 +432,7 @@ const Dashboard = ({
     };
   }, [last7DaysFocusData, dailyFocusGoalMins]);
 
-  // Upcoming Deadlines & Exam Radar
+  // Upcoming Deadlines, Client Follow-Ups & Invoice Radar
   const upcomingDeadlines = useMemo(() => {
     const todayMidnight = new Date(localNow.getFullYear(), localNow.getMonth(), localNow.getDate()).getTime();
     const list: Array<{
@@ -408,41 +441,73 @@ const Dashboard = ({
       subjectName: string;
       dueDate: string;
       daysLeft: number;
-      kind: 'Exam' | 'Assignment';
+      kind: 'Exam' | 'Assignment' | 'Client' | 'Invoice';
     }> = [];
 
-    (exams || [])
-      .filter((e) => !e.completed)
-      .forEach((e) => {
-        const subj = subjects.find((s) => s.id === e.subjectId)?.name || 'Course Exam';
-        const diffDays = Math.ceil((new Date(e.date).getTime() - todayMidnight) / 86400000);
-        list.push({
-          id: `exam_${e.id}`,
-          title: e.title,
-          subjectName: subj,
-          dueDate: e.date,
-          daysLeft: diffDays,
-          kind: 'Exam'
+    if (workspaceMode !== 'business') {
+      (exams || [])
+        .filter((e) => !e.completed)
+        .forEach((e) => {
+          const subj = subjects.find((s) => s.id === e.subjectId)?.name || 'Course Exam';
+          const diffDays = Math.ceil((new Date(e.date).getTime() - todayMidnight) / 86400000);
+          list.push({
+            id: `exam_${e.id}`,
+            title: e.title,
+            subjectName: subj,
+            dueDate: e.date,
+            daysLeft: diffDays,
+            kind: 'Exam'
+          });
         });
-      });
 
-    (assignments || [])
-      .filter((a) => a.status !== 'Done')
-      .forEach((a) => {
-        const subj = subjects.find((s) => s.id === a.subjectId)?.name || 'Coursework';
-        const diffDays = Math.ceil((new Date(a.dueDate).getTime() - todayMidnight) / 86400000);
-        list.push({
-          id: `assign_${a.id}`,
-          title: a.title,
-          subjectName: subj,
-          dueDate: a.dueDate,
-          daysLeft: diffDays,
-          kind: 'Assignment'
+      (assignments || [])
+        .filter((a) => a.status !== 'Done')
+        .forEach((a) => {
+          const subj = subjects.find((s) => s.id === a.subjectId)?.name || 'Coursework';
+          const diffDays = Math.ceil((new Date(a.dueDate).getTime() - todayMidnight) / 86400000);
+          list.push({
+            id: `assign_${a.id}`,
+            title: a.title,
+            subjectName: subj,
+            dueDate: a.dueDate,
+            daysLeft: diffDays,
+            kind: 'Assignment'
+          });
         });
-      });
+    }
+
+    if (workspaceMode !== 'student') {
+      (clients || [])
+        .filter((c) => c.stage !== 'Archived' && c.nextFollowUp)
+        .forEach((c) => {
+          const diffDays = Math.ceil((new Date(c.nextFollowUp!).getTime() - todayMidnight) / 86400000);
+          list.push({
+            id: `client_${c.id}`,
+            title: `Follow up: ${c.company}`,
+            subjectName: `${c.name} · ${c.stage}`,
+            dueDate: c.nextFollowUp!,
+            daysLeft: diffDays,
+            kind: 'Client'
+          });
+        });
+
+      (invoices || [])
+        .filter((inv) => inv.status !== 'Paid')
+        .forEach((inv) => {
+          const diffDays = Math.ceil((new Date(inv.dueDate).getTime() - todayMidnight) / 86400000);
+          list.push({
+            id: `inv_${inv.id}`,
+            title: `${inv.invoiceNumber} (${inv.clientName})`,
+            subjectName: `Billing · ${inv.status}`,
+            dueDate: inv.dueDate,
+            daysLeft: diffDays,
+            kind: 'Invoice'
+          });
+        });
+    }
 
     return list.sort((a, b) => a.daysLeft - b.daysLeft).slice(0, 4);
-  }, [exams, assignments, subjects, localNow]);
+  }, [exams, assignments, subjects, clients, invoices, workspaceMode, localNow]);
 
   const handleLogQuickFocusSession = (e: React.FormEvent) => {
     e.preventDefault();
@@ -457,7 +522,7 @@ const Dashboard = ({
     title: string;
     subjectName: string;
     dueDate: string;
-    kind: 'Exam' | 'Assignment';
+    kind: 'Exam' | 'Assignment' | 'Client' | 'Invoice';
   }) => {
     const subtasks =
       item.kind === 'Exam'
@@ -466,23 +531,45 @@ const Dashboard = ({
             { id: `sub_${Date.now()}_2`, title: `Complete 15 practice problems under timed conditions`, completed: false },
             { id: `sub_${Date.now()}_3`, title: `Run spaced-repetition flashcard drill on weak topics`, completed: false }
           ]
+        : item.kind === 'Client'
+        ? [
+            { id: `sub_${Date.now()}_1`, title: `Prepare status deck & metrics for ${item.title}`, completed: false },
+            { id: `sub_${Date.now()}_2`, title: `Send proposal / follow-up email with next steps`, completed: false },
+            { id: `sub_${Date.now()}_3`, title: `Log call notes & update CRM deal stage`, completed: false }
+          ]
+        : item.kind === 'Invoice'
+        ? [
+            { id: `sub_${Date.now()}_1`, title: `Verify line items and tax breakdown for ${item.title}`, completed: false },
+            { id: `sub_${Date.now()}_2`, title: `Send payment reminder & payment link to client`, completed: false },
+            { id: `sub_${Date.now()}_3`, title: `Reconcile settlement in Finance & Ledger`, completed: false }
+          ]
         : [
             { id: `sub_${Date.now()}_1`, title: `Outline requirements & rubric for ${item.title}`, completed: false },
             { id: `sub_${Date.now()}_2`, title: `Complete core implementation / draft solution`, completed: false },
             { id: `sub_${Date.now()}_3`, title: `Final proofread & submission verification`, completed: false }
           ];
 
+    const category = item.kind === 'Client' ? 'Clients' : item.kind === 'Invoice' ? 'Finance' : 'Academic';
+    const subCategory =
+      item.kind === 'Exam'
+        ? 'ExamPrep'
+        : item.kind === 'Client'
+        ? 'FollowUp'
+        : item.kind === 'Invoice'
+        ? 'Receivables'
+        : 'Coursework';
+
     addTask(
-      `${item.kind} Prep: ${item.title} (${item.subjectName})`,
+      `${item.kind} Action: ${item.title}`,
       'In progress',
       'High',
       item.dueDate,
-      60,
+      45,
       subtasks,
-      'Academic',
-      item.kind === 'Exam' ? 'ExamPrep' : 'Coursework'
+      category,
+      subCategory
     );
-    toast.success(`Created structured 3-step Study Quest for "${item.title}"!`);
+    toast.success(`Created structured 3-step action plan for "${item.title}"!`);
   };
 
   const quickStats = useMemo(() => {
@@ -629,7 +716,16 @@ const Dashboard = ({
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
         <div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mb-1">
-            <span>Level {userProfile?.level || 1} Scholar</span>
+            <span>
+              Level {userProfile?.level || 1}{' '}
+              {workspaceMode === 'industrial'
+                ? 'Plant Director'
+                : workspaceMode === 'business'
+                ? 'Operations Lead'
+                : workspaceMode === 'student'
+                ? 'Scholar'
+                : 'Universal Industrial & Enterprise OS'}
+            </span>
             <span>·</span>
             <span className="font-mono tabular-nums">{userProfile?.xp || 250} XP</span>
             <span>·</span>
@@ -649,6 +745,33 @@ const Dashboard = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {setWorkspaceMode && (
+            <div className="p-1 rounded-xl bg-muted/50 border border-border flex items-center gap-1">
+              {(
+                [
+                  { id: 'all', label: 'All-in-One OS' },
+                  { id: 'industrial', label: 'Industrial' },
+                  { id: 'business', label: 'Business' },
+                  { id: 'student', label: 'Student' }
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setWorkspaceMode(m.id)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors',
+                    workspaceMode === m.id
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <Button
             onClick={() => setIsPlanMyDayModalOpen(true)}
             className="h-10 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -666,31 +789,198 @@ const Dashboard = ({
           </Button>
           <Button
             variant="outline"
-            onClick={() => setActiveTab('Collab Study')}
+            onClick={() =>
+              setActiveTab(
+                workspaceMode === 'industrial'
+                  ? 'Production & MES'
+                  : workspaceMode === 'business'
+                  ? 'Clients & CRM'
+                  : 'Collab Study'
+              )
+            }
             className="h-10 px-4 rounded-xl font-bold text-xs"
           >
-            <Users size={15} className="mr-1.5 text-emerald-500" />
-            Join Live Study Room
+            <Factory size={15} className="mr-1.5 text-amber-500" />
+            {workspaceMode === 'industrial'
+              ? 'MES Floor Deck'
+              : workspaceMode === 'business'
+              ? 'Open CRM & Deals'
+              : 'Live Room'}
           </Button>
         </div>
       </div>
 
-      {/* 5-Column Daily Academic Metric Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        {quickStats.map((stat) => (
+      {/* Industrial Plant, MES & Machine OEE Telemetry Strip (Shown in All-in-One and Industrial modes) */}
+      {(workspaceMode === 'all' || workspaceMode === 'industrial') && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <button
-            key={stat.label}
-            onClick={() => setActiveTab(stat.tab)}
+            type="button"
+            onClick={() => setActiveTab('Production & MES')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-amber-500/40 transition-all group"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground">MES Production Output</p>
+              <Factory size={15} className="text-amber-500" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-amber-500">
+              {workOrders.reduce((s, w) => s + w.completedUnits, 0).toLocaleString()} /{' '}
+              {workOrders.reduce((s, w) => s + w.batchQuantity, 0).toLocaleString()} u
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {workOrders.filter((w) => w.status === 'In Production').length} active batches ·{' '}
+              {workOrders.reduce((s, w) => s + w.scrapUnits, 0)} scrap units
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('Plant & Machine OEE')}
             className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
           >
-            <p className="text-xs font-semibold text-muted-foreground">{stat.label}</p>
-            <p className="text-2xl md:text-3xl font-extrabold font-mono tabular-nums mt-1 group-hover:text-emerald-500 transition-colors">
-              {stat.value}
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground">Plant Machine OEE</p>
+              <Gauge size={15} className="text-emerald-500" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-emerald-500">
+              {machines.length
+                ? Math.round(machines.reduce((s, m) => s + m.oeePercent, 0) / machines.length)
+                : 0}
+              % OEE
             </p>
-            <p className="text-xs text-muted-foreground mt-1">{stat.sub}</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {machines.filter((m) => m.status === 'Running').length}/{machines.length} lines running ·{' '}
+              {machines.filter((m) => m.status === 'Maintenance' || m.status === 'Fault').length} maintenance alert
+            </p>
           </button>
-        ))}
-      </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('Quality Control')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-indigo-500/40 transition-all group"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground">QA First-Pass Yield</p>
+              <ShieldCheck size={15} className="text-indigo-500" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              {(() => {
+                const samples = qaLogs.reduce((s, q) => s + q.sampleSize, 0);
+                const defects = qaLogs.reduce((s, q) => s + q.defectsFound, 0);
+                return samples > 0
+                  ? `${Math.max(0, Math.round(((samples - defects) / samples) * 1000) / 10)}%`
+                  : '100%';
+              })()}{' '}
+              FPY
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {qaLogs.length} ISO batch inspections · {qaLogs.filter((q) => q.result === 'Pass').length} passed
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('Inventory & Assets')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-muted-foreground">Industrial Parts &amp; SKUs</p>
+              <Cpu size={15} className="text-emerald-500" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              {inventory.reduce((s, i) => s + i.quantity, 0)} Units
+            </p>
+            <p className={cn('text-xs mt-1', inventory.some((i) => i.quantity <= i.minStock) ? 'text-amber-500 font-semibold' : 'text-muted-foreground')}>
+              {inventory.filter((i) => i.quantity <= i.minStock).length} low-stock alerts · {inventory.length} SKUs
+            </p>
+          </button>
+        </div>
+      )}
+
+      {/* Executive Business & Operations Pulse Strip (Shown in All-in-One and Business modes) */}
+      {(workspaceMode === 'all' || workspaceMode === 'business') && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab('Clients & CRM')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">Client Pipeline Value</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-emerald-500">
+              ₹{clients.filter((c) => c.stage !== 'Archived').reduce((s, c) => s + (c.dealValue || 0), 0).toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {clients.filter((c) => c.stage === 'Active' || c.stage === 'Retained').length} active · {clients.length} total accounts
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('Invoices & Billing')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">Invoices &amp; Receivables</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              ₹{invoices
+                .filter((inv) => inv.status !== 'Paid')
+                .reduce((sum, inv) => {
+                  const sub = inv.items.reduce((s, it) => s + it.quantity * it.unitPrice, 0);
+                  return sum + Math.round(sub + sub * ((inv.taxRate || 0) / 100));
+                }, 0)
+                .toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {invoices.filter((i) => i.status === 'Overdue').length} overdue · {invoices.filter((i) => i.status === 'Paid').length} paid
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('Inventory & Assets')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">Inventory &amp; Assets</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              {inventory.reduce((s, i) => s + i.quantity, 0)} Units
+            </p>
+            <p className={cn('text-xs mt-1', inventory.some((i) => i.quantity <= i.minStock) ? 'text-amber-500 font-semibold' : 'text-muted-foreground')}>
+              {inventory.filter((i) => i.quantity <= i.minStock).length} low-stock alerts · {inventory.length} SKUs
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('Team & SOPs')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">Team &amp; Operations SOPs</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              {team.length} Members
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {sops.reduce((s, sop) => s + sop.steps.filter((st) => !st.done).length, 0)} open SOP steps · {sops.length} playbooks
+            </p>
+          </button>
+        </div>
+      )}
+
+      {/* 5-Column Daily Academic & Focus Metric Strip (Shown in All-in-One and Student modes) */}
+      {(workspaceMode === 'all' || workspaceMode === 'student') && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          {quickStats.map((stat) => (
+            <button
+              key={stat.label}
+              onClick={() => setActiveTab(stat.tab)}
+              className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+            >
+              <p className="text-xs font-semibold text-muted-foreground">{stat.label}</p>
+              <p className="text-2xl md:text-3xl font-extrabold font-mono tabular-nums mt-1 group-hover:text-emerald-500 transition-colors">
+                {stat.value}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">{stat.sub}</p>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Row 1: Focus Timer + Top 3 Daily Priorities + Campus Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -1015,24 +1305,28 @@ const Dashboard = ({
           </form>
         </div>
 
-        {/* Upcoming Exam & Coursework Countdown Radar + 1-Click Study Quest Builder (5 cols) */}
+        {/* Upcoming Deadlines, Client Follow-Ups & Exam Radar (5 cols) */}
         <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
               <div>
                 <h3 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
                   <CalendarClock className="text-amber-500" size={20} />
-                  Exam & Deadline Radar
+                  {workspaceMode === 'business'
+                    ? 'Deal & Billing Radar'
+                    : workspaceMode === 'student'
+                    ? 'Exam & Deadline Radar'
+                    : 'Operations & Exam Radar'}
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  1-click auto-generate structured study quests with subtasks
+                  1-click auto-generate structured 3-step action plans with subtasks
                 </p>
               </div>
               <button
-                onClick={() => setActiveTab('Exam Tracker')}
+                onClick={() => setActiveTab(workspaceMode === 'business' ? 'Clients & CRM' : 'Exam Tracker')}
                 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
               >
-                All Exams →
+                {workspaceMode === 'business' ? 'CRM Pipeline →' : 'All Deadlines →'}
               </button>
             </div>
 
@@ -1060,8 +1354,10 @@ const Dashboard = ({
                             <span
                               className={cn(
                                 'text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border',
-                                item.kind === 'Exam'
+                                item.kind === 'Exam' || item.kind === 'Invoice'
                                   ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
+                                  : item.kind === 'Client'
+                                  ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
                                   : 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30'
                               )}
                             >
@@ -1482,9 +1778,17 @@ const Dashboard = ({
             <div>
               <h3 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
                 <GraduationCap className="text-indigo-500" size={20} />
-                Today's Academic Timeline
+                {workspaceMode === 'business'
+                  ? "Today's Operations Schedule"
+                  : workspaceMode === 'student'
+                  ? "Today's Academic Timeline"
+                  : "Today's Unified Timeline"}
               </h3>
-              <p className="text-xs text-muted-foreground">Scheduled lectures, labs & study blocks</p>
+              <p className="text-xs text-muted-foreground">
+                {workspaceMode === 'business'
+                  ? 'Scheduled client calls, sprints & operational blocks'
+                  : 'Scheduled lectures, meetings, labs & deep-work blocks'}
+              </p>
             </div>
             <Button
               variant="outline"
@@ -1629,7 +1933,7 @@ const Dashboard = ({
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-extrabold tracking-tight flex items-center gap-2">
                 <Wallet size={18} className="text-emerald-500" />
-                Student Wallet
+                {workspaceMode === 'student' ? 'Student Wallet' : 'Finance & Cashflow'}
               </h3>
               <button
                 onClick={() => setActiveTab('Finance')}

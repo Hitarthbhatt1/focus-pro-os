@@ -69,13 +69,20 @@ import {
   Lock,
   Megaphone,
   Users,
-  User
-, FolderGit2 } from 'lucide-react';
+  User,
+  FolderGit2,
+  Building2,
+  Receipt,
+  Package,
+  ClipboardCheck,
+  Factory,
+  Cpu
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ErrorBoundary } from 'react-error-boundary';
 const QuickAddButton = React.lazy(() => import('./components/QuickAddButton').then(m => ({ default: m.QuickAddButton })));
-import { Task, Project,  Habit, FocusItem, TaskStatus, TaskPriority, Subject, Chapter, Assignment, Exam, BrainDump, Grade, GradeItem, CalendarEvent, TimetableEntry, ClassCheckIn, FlashcardDeck, Note, ScheduleItem, SubmissionStatus, HabitLog, Transaction, Budget, InternalMail, StudySession, PlacementApplication, ApplicationStatus } from './types';
-import { INITIAL_TASKS, INITIAL_HABITS, INITIAL_FOCUS, INITIAL_SUBJECTS, INITIAL_ASSIGNMENTS, INITIAL_EXAMS, INITIAL_TIMETABLE, INITIAL_DECKS, INITIAL_NOTES, INITIAL_SCHEDULE, INITIAL_HABIT_LOGS, INITIAL_TRANSACTIONS, INITIAL_MAIL, INITIAL_STUDY_SESSIONS, INITIAL_APPLICATIONS } from './constants';
+import { Task, Project, Habit, FocusItem, TaskStatus, TaskPriority, Subject, Chapter, Assignment, Exam, BrainDump, Grade, GradeItem, CalendarEvent, TimetableEntry, ClassCheckIn, FlashcardDeck, Note, ScheduleItem, SubmissionStatus, HabitLog, Transaction, Budget, InternalMail, StudySession, PlacementApplication, ApplicationStatus, WorkspaceMode, ClientDeal, BusinessInvoice, InventoryItem, TeamMember, OperationSOP, ClientPortalMessage, IndustrialWorkOrder, PlantMachineAsset, QualityInspectionLog } from './types';
+import { INITIAL_TASKS, INITIAL_HABITS, INITIAL_FOCUS, INITIAL_SUBJECTS, INITIAL_ASSIGNMENTS, INITIAL_EXAMS, INITIAL_TIMETABLE, INITIAL_DECKS, INITIAL_NOTES, INITIAL_SCHEDULE, INITIAL_HABIT_LOGS, INITIAL_TRANSACTIONS, INITIAL_MAIL, INITIAL_STUDY_SESSIONS, INITIAL_APPLICATIONS, INITIAL_CLIENTS, INITIAL_INVOICES, INITIAL_INVENTORY, INITIAL_TEAM, INITIAL_SOPS, INITIAL_PROJECTS, INITIAL_CLIENT_MESSAGES, INITIAL_WORK_ORDERS, INITIAL_MACHINES, INITIAL_QA_LOGS } from './constants';
 
 import { PomodoroEngine } from './components/PomodoroEngine';
 import { usePomodoroStore } from './store/usePomodoroStore';
@@ -138,6 +145,8 @@ const CollabStudyRoom = React.lazy(() => import('./components/CollabStudyRoom'))
 const ZenCenter = React.lazy(() => import('./components/ZenCenter'));
 const CareerEngine = React.lazy(() => import('./components/CareerEngine'));
 const CollaborativePad = React.lazy(() => import('./components/CollaborativePad').then(m => ({ default: m.CollaborativePad })));
+const BusinessOperationsHub = React.lazy(() => import('./components/BusinessOperationsHub').then(m => ({ default: m.BusinessOperationsHub })));
+const ClientPortalView = React.lazy(() => import('./components/ClientPortalView').then(m => ({ default: m.ClientPortalView })));
 import { LocalEngineResponse } from './services/LocalAIEngine';
 
 import { ProblemDetectionService } from './services/ProblemDetectionService';
@@ -165,7 +174,7 @@ export default function App() {
   return (
     <ErrorBoundary FallbackComponent={ErrorFallback} onReset={() => window.location.reload()}>
       <TooltipProvider>
-        <FocusApp currentUser={currentUser} />
+        <FocusApp currentUser={currentUser} onLogout={() => setCurrentUser(null)} />
         <Toaster position="bottom-right" richColors />
       </TooltipProvider>
     </ErrorBoundary>
@@ -266,7 +275,7 @@ const HeaderClock = React.memo(() => {
   );
 });
 
-function FocusApp({ currentUser }: { currentUser: any }) {
+function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () => void }) {
   
   // Non-destructive workspace initialization
   const [demoVersion, setDemoVersion] = useLocalStorage('demo_v6', true);
@@ -359,7 +368,7 @@ function FocusApp({ currentUser }: { currentUser: any }) {
   const [notifications, setNotifications] = useState<string[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
 
-  const [projects, setProjects] = useLocalStorage<Project[]>("projects", []);
+  const [projects, setProjects] = useLocalStorage<Project[]>("projects", INITIAL_PROJECTS);
   const [tasks, setTasks] = useLocalStorage<Task[]>('tasks', INITIAL_TASKS);
   const [habits, setHabits] = useLocalStorage<Habit[]>('habits', INITIAL_HABITS);
   const [focusItems, setFocusItems] = useLocalStorage<FocusItem[]>('items', INITIAL_FOCUS);
@@ -381,6 +390,34 @@ function FocusApp({ currentUser }: { currentUser: any }) {
   const [mails, setMails] = useLocalStorage<InternalMail[]>('mails', INITIAL_MAIL);
   const [studySessions, setStudySessions] = useLocalStorage<StudySession[]>('study_sessions', INITIAL_STUDY_SESSIONS);
   const [applications, setApplications] = useLocalStorage<PlacementApplication[]>('applications', INITIAL_APPLICATIONS);
+  const [workspaceMode, setWorkspaceMode] = useLocalStorage<WorkspaceMode>('management_workspace_mode', 'all');
+  const [workOrders, setWorkOrders] = useLocalStorage<IndustrialWorkOrder[]>('ind_work_orders', INITIAL_WORK_ORDERS);
+  const [machines, setMachines] = useLocalStorage<PlantMachineAsset[]>('ind_machines', INITIAL_MACHINES);
+  const [qaLogs, setQaLogs] = useLocalStorage<QualityInspectionLog[]>('ind_qa_logs', INITIAL_QA_LOGS);
+  const [clients, setClients] = useLocalStorage<ClientDeal[]>('biz_clients', INITIAL_CLIENTS);
+  const [invoices, setInvoices] = useLocalStorage<BusinessInvoice[]>('biz_invoices', INITIAL_INVOICES);
+  const [inventory, setInventory] = useLocalStorage<InventoryItem[]>('biz_inventory', INITIAL_INVENTORY);
+  const [team, setTeam] = useLocalStorage<TeamMember[]>('biz_team', INITIAL_TEAM);
+  const [sops, setSops] = useLocalStorage<OperationSOP[]>('biz_sops', INITIAL_SOPS);
+  const [clientMessages, setClientMessages] = useLocalStorage<ClientPortalMessage[]>('biz_client_messages', INITIAL_CLIENT_MESSAGES);
+  const [selectedPortalClientId, setSelectedPortalClientId] = useState<string | null>(
+    currentUser?.role === 'client' ? currentUser?.clientId || 'cli-1' : null
+  );
+
+  // Ensure existing empty localStorage projects array seeds with rich client projects once
+  useEffect(() => {
+    if (!projects || projects.length === 0) {
+      setProjects(INITIAL_PROJECTS);
+    }
+  }, []);
+
+  // Automatically direct customer accounts straight into the Client Portal view
+  useEffect(() => {
+    if (currentUser?.role === 'client') {
+      setSelectedPortalClientId(currentUser.clientId || 'cli-1');
+      setActiveTab('Client Portal');
+    }
+  }, [currentUser?.id, currentUser?.role]);
 
   
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -1674,44 +1711,91 @@ function FocusApp({ currentUser }: { currentUser: any }) {
         </PopoverContent>
       </Popover>
 
+      <div className="px-4 pb-3">
+        <div className="p-1 rounded-xl bg-muted/50 border border-border/60 grid grid-cols-4 gap-1">
+          {(
+            [
+              { id: 'all', label: 'All OS' },
+              { id: 'industrial', label: 'Industrial' },
+              { id: 'business', label: 'Business' },
+              { id: 'student', label: 'Student' }
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setWorkspaceMode(m.id)}
+              className={cn(
+                'py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-colors truncate',
+                workspaceMode === m.id
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <ScrollArea className="flex-1 px-4 min-h-0">
         <div className="space-y-6">
           <div>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Main</p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Command Center</p>
             <div className="space-y-1">
               <SidebarLink icon={LayoutDashboard} label="Dashboard" active={activeTab === 'Dashboard'} onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Target} label="Habit Tracker" active={activeTab === 'Habit Tracker'} onClick={() => { setActiveTab('Habit Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+              <SidebarLink icon={ListTodo} label="Tasks & Quests" active={activeTab === 'To Do List'} onClick={() => { setActiveTab('To Do List'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
               <SidebarLink icon={CalendarIcon} label="Planner" active={activeTab === 'Academic Planner'} onClick={() => { setActiveTab('Academic Planner'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-            </div>
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Academic</p>
-            <div className="space-y-1">
-              <SidebarLink icon={GraduationCap} label="Coursework" active={activeTab === 'My Courses'} onClick={() => { setActiveTab('My Courses'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={ClipboardList} label="Assignments" active={activeTab === 'Assignment Tracker'} onClick={() => { setActiveTab('Assignment Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Brain} label="Flashcards" active={activeTab === 'Flashcards'} onClick={() => { setActiveTab('Flashcards'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={BookOpen} label="Academic Tools" active={activeTab === 'Academic Tools'} onClick={() => { setActiveTab('Academic Tools'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Users} label="Collab Study" active={activeTab === 'Collab Study'} onClick={() => { setActiveTab('Collab Study'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Book} label="Shared Pad" active={activeTab === 'Shared Pad'} onClick={() => { setActiveTab('Shared Pad'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-            </div>
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Productivity</p>
-            <div className="space-y-1">
-              <SidebarLink icon={ListTodo} label="Tasks" active={activeTab === 'To Do List'} onClick={() => { setActiveTab('To Do List'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Book} label="Notes" active={activeTab === 'Lecture Notes'} onClick={() => { setActiveTab('Lecture Notes'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
               <SidebarLink icon={Mail} label="Inbox" active={activeTab === 'Inbox'} onClick={() => { setActiveTab('Inbox'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={mails.filter(m => !m.read).length || undefined} />
             </div>
           </div>
 
+          {workspaceMode !== 'student' && (
+            <div>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Industrial ERP &amp; Plant</p>
+              <div className="space-y-1">
+                <SidebarLink icon={Factory} label="Production & MES" active={activeTab === 'Production & MES'} onClick={() => { setActiveTab('Production & MES'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={workOrders.filter(w => w.status === 'In Production').length || undefined} />
+                <SidebarLink icon={Cpu} label="Plant & Machine OEE" active={activeTab === 'Plant & Machine OEE'} onClick={() => { setActiveTab('Plant & Machine OEE'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={machines.filter(m => m.status === 'Maintenance' || m.status === 'Fault').length || undefined} />
+                <SidebarLink icon={ShieldCheck} label="Quality Control" active={activeTab === 'Quality Control'} onClick={() => { setActiveTab('Quality Control'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+              </div>
+            </div>
+          )}
+
+          {workspaceMode !== 'student' && (
+            <div>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Business &amp; Operations</p>
+              <div className="space-y-1">
+                <SidebarLink icon={ShieldCheck} label="Client Portal" active={activeTab === 'Client Portal'} onClick={() => { setActiveTab('Client Portal'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Building2} label="Clients & CRM" active={activeTab === 'Clients & CRM'} onClick={() => { setActiveTab('Clients & CRM'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Receipt} label="Invoices & Billing" active={activeTab === 'Invoices & Billing'} onClick={() => { setActiveTab('Invoices & Billing'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={invoices.filter(i => i.status === 'Overdue').length || undefined} />
+                <SidebarLink icon={Package} label="Inventory & Assets" active={activeTab === 'Inventory & Assets'} onClick={() => { setActiveTab('Inventory & Assets'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={inventory.filter(i => i.quantity <= i.minStock).length || undefined} />
+                <SidebarLink icon={ClipboardCheck} label="Team & SOPs" active={activeTab === 'Team & SOPs'} onClick={() => { setActiveTab('Team & SOPs'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={FolderGit2} label="Projects" active={activeTab === 'Projects'} onClick={() => { setActiveTab('Projects'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+              </div>
+            </div>
+          )}
+
+          {(workspaceMode === 'all' || workspaceMode === 'student') && (
+            <div>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Student &amp; Academic</p>
+              <div className="space-y-1">
+                <SidebarLink icon={GraduationCap} label="Coursework" active={activeTab === 'My Courses'} onClick={() => { setActiveTab('My Courses'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={ClipboardList} label="Assignments" active={activeTab === 'Assignment Tracker'} onClick={() => { setActiveTab('Assignment Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Brain} label="Flashcards" active={activeTab === 'Flashcards'} onClick={() => { setActiveTab('Flashcards'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={BookOpen} label="Academic Tools" active={activeTab === 'Academic Tools'} onClick={() => { setActiveTab('Academic Tools'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Users} label="Collab Study" active={activeTab === 'Collab Study'} onClick={() => { setActiveTab('Collab Study'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                <SidebarLink icon={Book} label="Shared Pad" active={activeTab === 'Shared Pad'} onClick={() => { setActiveTab('Shared Pad'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+              </div>
+            </div>
+          )}
+
           <div>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Life & Career</p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Finance, Growth &amp; Notes</p>
             <div className="space-y-1">
+              <SidebarLink icon={Wallet} label="Finance & Ledger" active={activeTab === 'Finance'} onClick={() => { setActiveTab('Finance'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+              <SidebarLink icon={Book} label="Notes & Docs" active={activeTab === 'Lecture Notes'} onClick={() => { setActiveTab('Lecture Notes'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+              <SidebarLink icon={Target} label="Habit Tracker" active={activeTab === 'Habit Tracker'} onClick={() => { setActiveTab('Habit Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
               <SidebarLink icon={TrendingUp} label="Career Hub" active={activeTab === 'Career Hub'} onClick={() => { setActiveTab('Career Hub'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={FolderGit2} label="Projects" active={activeTab === "Projects"} onClick={() => { setActiveTab("Projects"); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Wallet} label="Finance" active={activeTab === 'Finance'} onClick={() => { setActiveTab('Finance'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
               <SidebarLink icon={Leaf} label="Zen Center" active={activeTab === 'Zen Center'} onClick={() => { setActiveTab('Zen Center'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
               <SidebarLink icon={Sparkles} label="Intelligence" active={activeTab === 'Insights'} onClick={() => { setActiveTab('Insights'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
             </div>
@@ -1993,9 +2077,6 @@ function FocusApp({ currentUser }: { currentUser: any }) {
         <React.Suspense fallback={<div className="flex flex-col items-center justify-center h-full min-h-[60vh] animate-in fade-in duration-500"><div className="w-16 h-16 rounded-3xl bg-primary/20 flex items-center justify-center mb-6 shadow-2xl shadow-primary/20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div><span className="text-xs font-black text-muted-foreground uppercase tracking-[0.3em]">Loading Module</span></div>}>
       {activeTab === 'Dashboard' ? (
           <Dashboard 
-            
-            
-            
             updateTimerPreset={updateTimerPreset}
             setIsFocusModalOpen={setIsFocusModalOpen}
             setIsSummaryModalOpen={setIsSummaryModalOpen}
@@ -2041,6 +2122,71 @@ function FocusApp({ currentUser }: { currentUser: any }) {
             addNote={addNote}
             addStudySession={addStudySession}
             exams={exams}
+            workspaceMode={workspaceMode}
+            setWorkspaceMode={setWorkspaceMode}
+            workOrders={workOrders}
+            machines={machines}
+            qaLogs={qaLogs}
+            clients={clients}
+            invoices={invoices}
+            inventory={inventory}
+            team={team}
+            sops={sops}
+          />
+        ) : activeTab === 'Client Portal' ? (
+          <ClientPortalView
+            clients={clients}
+            projects={projects}
+            setProjects={setProjects}
+            invoices={invoices}
+            setInvoices={setInvoices}
+            messages={clientMessages}
+            setMessages={setClientMessages}
+            preselectedClientId={selectedPortalClientId}
+            isStandaloneCustomerSession={currentUser?.role === 'client'}
+            onExitStandaloneSession={onLogout}
+            onAddTransaction={addTransaction}
+            onAddTask={addTask}
+          />
+        ) : activeTab === 'Production & MES' || activeTab === 'Plant & Machine OEE' || activeTab === 'Quality Control' || activeTab === 'Clients & CRM' || activeTab === 'Invoices & Billing' || activeTab === 'Inventory & Assets' || activeTab === 'Team & SOPs' ? (
+          <BusinessOperationsHub
+            initialSection={
+              activeTab === 'Production & MES'
+                ? 'production'
+                : activeTab === 'Plant & Machine OEE'
+                ? 'machines'
+                : activeTab === 'Quality Control'
+                ? 'quality'
+                : activeTab === 'Invoices & Billing'
+                ? 'invoices'
+                : activeTab === 'Inventory & Assets'
+                ? 'inventory'
+                : activeTab === 'Team & SOPs'
+                ? 'team'
+                : 'crm'
+            }
+            workOrders={workOrders}
+            setWorkOrders={setWorkOrders}
+            machines={machines}
+            setMachines={setMachines}
+            qaLogs={qaLogs}
+            setQaLogs={setQaLogs}
+            clients={clients}
+            setClients={setClients}
+            invoices={invoices}
+            setInvoices={setInvoices}
+            inventory={inventory}
+            setInventory={setInventory}
+            team={team}
+            setTeam={setTeam}
+            sops={sops}
+            setSops={setSops}
+            onAddTask={addTask}
+            onAddTransaction={addTransaction}
+            onOpenClientPortal={(clientId) => {
+              setSelectedPortalClientId(clientId);
+              setActiveTab('Client Portal');
+            }}
           />
         ) : activeTab === 'Habit Tracker' ? (
           <HabitTracker 
@@ -2696,6 +2842,9 @@ function FocusApp({ currentUser }: { currentUser: any }) {
         notes={notes}
         subjects={subjects}
         decks={decks}
+        clients={clients}
+        invoices={invoices}
+        inventory={inventory}
         cycleTaskStatus={cycleTaskStatus}
         addTask={addTask} /></React.Suspense>
 

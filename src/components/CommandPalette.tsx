@@ -25,10 +25,13 @@ import {
   Sparkles,
   Tag,
   ArrowRight,
-  Bot
+  Bot,
+  Factory,
+  Cpu,
+  ShieldCheck
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { Task, Note, Subject, FlashcardDeck, TaskPriority } from '../types';
+import { Task, Note, Subject, FlashcardDeck, TaskPriority, ClientDeal, BusinessInvoice, InventoryItem } from '../types';
 import { toast } from 'sonner';
 
 interface CommandPaletteProps {
@@ -41,6 +44,9 @@ interface CommandPaletteProps {
   notes?: Note[];
   subjects?: Subject[];
   decks?: FlashcardDeck[];
+  clients?: ClientDeal[];
+  invoices?: BusinessInvoice[];
+  inventory?: InventoryItem[];
   cycleTaskStatus?: (id: string) => void;
   addTask?: (
     title: string,
@@ -64,6 +70,9 @@ export const CommandPalette = ({
   notes = [],
   subjects = [],
   decks = [],
+  clients = [],
+  invoices = [],
+  inventory = [],
   cycleTaskStatus,
   addTask
 }: CommandPaletteProps) => {
@@ -87,6 +96,9 @@ export const CommandPalette = ({
   const navActions = useMemo(
     () => [
       { id: 'dashboard', label: 'Go to Dashboard', category: 'Navigation', icon: LayoutDashboard, action: () => setActiveTab('Dashboard') },
+      { id: 'ind-production', label: 'Open Production & MES Work Orders', category: 'Industrial ERP', icon: Factory, action: () => setActiveTab('Production & MES') },
+      { id: 'ind-machines', label: 'Open Plant Telemetry & Machine OEE', category: 'Industrial ERP', icon: Cpu, action: () => setActiveTab('Plant & Machine OEE') },
+      { id: 'ind-quality', label: 'Open Quality Control (QA/QC) & Batch Inspections', category: 'Industrial ERP', icon: ShieldCheck, action: () => setActiveTab('Quality Control') },
       { id: 'focus', label: 'Start Focus Session', category: 'Quick Action', icon: Target, action: () => setIsFocusModalOpen(true) },
       { id: 'add-task', label: 'Open New Task Modal', category: 'Quick Action', icon: ListTodo, action: () => setIsTaskModalOpen(true) },
       { id: 'ai-mentor', label: 'Open AI Study Mentor & Assistant', category: 'AI Power', icon: Bot, action: () => setActiveTab('AI Assistant') },
@@ -101,6 +113,11 @@ export const CommandPalette = ({
       { id: 'habits', label: 'Go to Habit Tracker', category: 'Navigation', icon: Dumbbell, action: () => setActiveTab('Habit Tracker') },
       { id: 'finance', label: 'Go to Student Finance & Wallet', category: 'Navigation', icon: Wallet, action: () => setActiveTab('Finance') },
       { id: 'zen', label: 'Go to Zen Center & Soundscape', category: 'Navigation', icon: Leaf, action: () => setActiveTab('Zen Center') },
+      { id: 'client-portal', label: 'Open Customer Client Portal (Projects, Invoices & Chat)', category: 'Business Ops', icon: Award, action: () => setActiveTab('Client Portal') },
+      { id: 'crm', label: 'Go to Clients & CRM Pipeline', category: 'Business Ops', icon: TrendingUp, action: () => setActiveTab('Clients & CRM') },
+      { id: 'invoices', label: 'Go to Invoices & Billing', category: 'Business Ops', icon: Wallet, action: () => setActiveTab('Invoices & Billing') },
+      { id: 'inventory', label: 'Go to Inventory & Asset Stock', category: 'Business Ops', icon: Tag, action: () => setActiveTab('Inventory & Assets') },
+      { id: 'team-sops', label: 'Go to Team Directory & SOPs', category: 'Business Ops', icon: Users, action: () => setActiveTab('Team & SOPs') },
       { id: 'projects', label: 'Go to Project Portfolio', category: 'Navigation', icon: FolderGit2, action: () => setActiveTab('Projects') },
       { id: 'career', label: 'Go to Career Hub', category: 'Navigation', icon: TrendingUp, action: () => setActiveTab('Career Hub') },
       { id: 'collab', label: 'Go to Live Multiplayer Study Room', category: 'Navigation', icon: Users, action: () => setActiveTab('Collab Study') },
@@ -217,9 +234,68 @@ export const CommandPalette = ({
             action: () => setActiveTab('Flashcards')
           });
         });
+
+      // 6. Matching Clients & CRM Deals
+      clients
+        .filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) ||
+            c.company.toLowerCase().includes(q) ||
+            (c.industry || '').toLowerCase().includes(q)
+        )
+        .slice(0, 4)
+        .forEach((client) => {
+          results.push({
+            id: `client-${client.id}`,
+            label: `${client.company} (${client.name})`,
+            subLabel: `CRM · ${client.stage} · ₹${(client.dealValue || 0).toLocaleString('en-IN')}`,
+            category: 'Clients & CRM',
+            icon: TrendingUp,
+            action: () => setActiveTab('Clients & CRM')
+          });
+        });
+
+      // 7. Matching Business Invoices
+      invoices
+        .filter(
+          (inv) =>
+            inv.invoiceNumber.toLowerCase().includes(q) ||
+            inv.clientName.toLowerCase().includes(q)
+        )
+        .slice(0, 3)
+        .forEach((inv) => {
+          results.push({
+            id: `inv-${inv.id}`,
+            label: `${inv.invoiceNumber} — ${inv.clientName}`,
+            subLabel: `Invoice · ${inv.status} · Due ${inv.dueDate}`,
+            category: 'Billing',
+            icon: Wallet,
+            action: () => setActiveTab('Invoices & Billing')
+          });
+        });
+
+      // 8. Matching Inventory & Assets
+      inventory
+        .filter(
+          (item) =>
+            item.name.toLowerCase().includes(q) ||
+            item.sku.toLowerCase().includes(q) ||
+            item.location.toLowerCase().includes(q)
+        )
+        .slice(0, 3)
+        .forEach((item) => {
+          results.push({
+            id: `inv-asset-${item.id}`,
+            label: `${item.name} (${item.sku})`,
+            subLabel: `Inventory · ${item.quantity} in stock · ${item.location}`,
+            category: 'Inventory',
+            icon: Tag,
+            action: () => setActiveTab('Inventory & Assets')
+          });
+        });
     }
 
-    // 6. Matching Navigation & Commands
+    // 9. Matching Navigation & Commands
     navActions
       .filter((a) => !q || a.label.toLowerCase().includes(q) || a.category.toLowerCase().includes(q))
       .forEach((a) => {
@@ -227,7 +303,7 @@ export const CommandPalette = ({
       });
 
     return results;
-  }, [query, tasks, notes, subjects, decks, navActions, addTask, cycleTaskStatus, setActiveTab]);
+  }, [query, tasks, notes, subjects, decks, clients, invoices, inventory, navActions, addTask, cycleTaskStatus, setActiveTab]);
 
   if (!isOpen) return null;
 

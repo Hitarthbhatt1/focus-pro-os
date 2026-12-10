@@ -2,7 +2,18 @@ export type TaskStatus = 'Not started' | 'In progress' | 'Urgent' | 'Completed';
 
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
-export type DefaultTaskCategory = 'Personal' | 'Academic' | 'Finance' | 'Other';
+export type WorkspaceMode = 'all' | 'industrial' | 'business' | 'student';
+
+export type DefaultTaskCategory =
+  | 'Personal'
+  | 'Academic'
+  | 'Industrial'
+  | 'Production'
+  | 'Business'
+  | 'Clients'
+  | 'Operations'
+  | 'Finance'
+  | 'Other';
 export type TaskCategory = DefaultTaskCategory | string;
 
 export interface Task {
@@ -57,6 +68,15 @@ export interface Subject {
   certificate?: string;
 }
 
+export interface ClientProjectMilestone {
+  id: string;
+  title: string;
+  dueDate: string;
+  status: 'Completed' | 'In Progress' | 'Upcoming' | 'Awaiting Sign-Off';
+  approvedByClient?: boolean;
+  deliverableUrl?: string;
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -66,6 +86,23 @@ export interface Project {
   liveLink?: string;
   tags: string[];
   progress: number;
+  clientId?: string;
+  clientName?: string;
+  dueDate?: string;
+  budget?: number;
+  milestones?: ClientProjectMilestone[];
+}
+
+export interface ClientPortalMessage {
+  id: string;
+  clientId: string;
+  clientName: string;
+  senderName: string;
+  senderRole: 'client' | 'team';
+  message: string;
+  timestamp: string;
+  channel: 'General' | 'Project & Deliverables' | 'Billing & Support';
+  attachmentName?: string;
 }
 
 export type AssignmentType = 'Lab Report' | 'Essay' | 'Presentation' | 'Group Assignment' | 'Homework' | 'Quiz' | 'Project' | 'Other';
@@ -288,8 +325,141 @@ export interface ScheduleItem {
   id: string;
   block: string; // e.g., "7:00-8:00"
   activity: string;
-  category: 'Break' | 'School' | 'Study Time' | 'Other';
-  location: 'Home' | 'Campus' | 'Park' | 'Library' | 'Gym' | 'Other';
+  category: 'Break' | 'School' | 'Study Time' | 'Work Block' | 'Client Call' | 'Other';
+  location: 'Home' | 'Campus' | 'Office' | 'Remote' | 'Park' | 'Library' | 'Gym' | 'Other';
   energyLevel: 'Low' | 'Medium' | 'High';
   notes?: string;
 }
+
+export type ClientStage = 'Lead' | 'Proposal' | 'Negotiation' | 'Active' | 'Retained' | 'Archived';
+
+export interface ClientDeal {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  phone?: string;
+  stage: ClientStage;
+  dealValue: number;
+  nextFollowUp?: string;
+  industry?: string;
+  notes?: string;
+  createdAt: string;
+  portalAccessCode?: string;
+}
+
+export interface InvoiceLineItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export type InvoiceStatus = 'Draft' | 'Sent' | 'Paid' | 'Overdue';
+
+export interface BusinessInvoice {
+  id: string;
+  invoiceNumber: string;
+  clientId?: string;
+  clientName: string;
+  clientEmail?: string;
+  issueDate: string;
+  dueDate: string;
+  status: InvoiceStatus;
+  taxRate: number; // percentage e.g. 18
+  items: InvoiceLineItem[];
+  notes?: string;
+}
+
+export interface InventoryItem {
+  id: string;
+  sku: string;
+  name: string;
+  category: 'Hardware' | 'Software License' | 'Office Supply' | 'Merchandise' | 'Lab Kit' | 'Other';
+  quantity: number;
+  minStock: number;
+  unitCost: number;
+  location: string;
+  assignedTo?: string;
+  updatedAt: string;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: string;
+  department: 'Executive' | 'Engineering' | 'Operations' | 'Sales & CRM' | 'Design' | 'Academic Group' | 'Finance';
+  email: string;
+  status: 'Active' | 'Busy' | 'On Leave' | 'Contractor';
+  capacityPercent: number; // 0-100 workload
+  monthlyCost: number;
+  skills: string[];
+}
+
+export interface SOPChecklistStep {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface OperationSOP {
+  id: string;
+  title: string;
+  category: 'Standard Operating Procedure' | 'Meeting Minutes' | 'Onboarding' | 'Vendor Contract' | 'Compliance';
+  owner: string;
+  updatedAt: string;
+  summary: string;
+  steps: SOPChecklistStep[];
+}
+
+export type WorkOrderStatus = 'Queued' | 'In Production' | 'Quality Check' | 'Completed' | 'Halted';
+
+export interface IndustrialWorkOrder {
+  id: string;
+  orderCode: string;
+  productName: string;
+  sku: string;
+  productionLine: string;
+  batchQuantity: number;
+  completedUnits: number;
+  scrapUnits: number;
+  status: WorkOrderStatus;
+  priority: TaskPriority;
+  shift: 'Shift A (06:00-14:00)' | 'Shift B (14:00-22:00)' | 'Shift C (22:00-06:00)';
+  supervisor: string;
+  dueDate: string;
+  notes?: string;
+}
+
+export type MachineOperationalStatus = 'Running' | 'Idle' | 'Maintenance' | 'Fault';
+
+export interface PlantMachineAsset {
+  id: string;
+  machineCode: string;
+  name: string;
+  zone: string;
+  status: MachineOperationalStatus;
+  oeePercent: number; // Overall Equipment Effectiveness 0-100
+  temperatureC: number;
+  vibrationMmS: number;
+  cycleTimeSec: number;
+  uptimeHours: number;
+  lastMaintenance: string;
+  nextMaintenance: string;
+  operator: string;
+}
+
+export interface QualityInspectionLog {
+  id: string;
+  batchCode: string;
+  productName: string;
+  inspector: string;
+  sampleSize: number;
+  defectsFound: number;
+  result: 'Pass' | 'Hold' | 'Reject';
+  notes?: string;
+  timestamp: string;
+}
+
+
+

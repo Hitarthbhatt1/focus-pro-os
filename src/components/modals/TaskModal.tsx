@@ -29,9 +29,14 @@ import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { cn } from '../../lib/utils';
 
 export const DEFAULT_TASK_CATEGORIES = [
+  'Industrial',
+  'Production',
   'Academic',
-  'Personal',
+  'Business',
+  'Clients',
+  'Operations',
   'Finance',
+  'Personal',
   'Exam Prep',
   'Lab & Project',
   'Coding & DSA',
@@ -197,7 +202,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, addTask }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Add New Quest Task">
+    <Modal isOpen={isOpen} onClose={onClose} title="Add New Task / Deliverable">
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
@@ -209,7 +214,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, addTask }
             onChange={(e) => setTitle(e.target.value)}
             required
             autoFocus
-            placeholder="e.g. Study for Biology Midterm"
+            placeholder="e.g. Finalize Q3 Client Proposal or Biology Midterm Review"
             className="h-11 rounded-xl"
           />
         </div>

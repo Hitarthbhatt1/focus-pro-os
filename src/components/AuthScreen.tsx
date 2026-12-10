@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { Loader2, Target, ShieldCheck, GraduationCap, Users, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Loader2, Target, ShieldCheck, GraduationCap, Users, Sparkles, CheckCircle2, Building2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { jwtDecode } from 'jwt-decode';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 
 export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'verify'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'client_portal'>('login');
   const [loading, setLoading] = useState(false);
+  const [clientLoginForm, setClientLoginForm] = useState({
+    emailOrCompany: '',
+    accessCode: ''
+  });
   const [formData, setFormData] = useState({
     identifier: '',
     password: '',
@@ -148,10 +152,10 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
             </div>
 
             <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight mb-4">
-              The Daily Academic Operating System for High-Performing Students.
+              The All-in-One Operating System for Businesses, Students &amp; Teams.
             </h2>
             <p className="text-muted-foreground text-sm md:text-base leading-relaxed mb-8">
-              Replace 6 disconnected apps with one unified workspace: smart Pomodoro blocks, live collaborative study rooms, course GPA tracking, spaced-repetition flashcards, and student budget intelligence.
+              Manage everything in one place: Client CRM &amp; Invoices, Inventory &amp; Team SOPs, Coursework &amp; Exams, Deep Focus Blocks, Projects, and Financial Ledgers—on Web, Windows, macOS &amp; Mobile.
             </p>
 
             <div className="space-y-4">
@@ -184,7 +188,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
             <p className="text-xs font-bold text-muted-foreground mb-3">
               Instant One-Click Demo Accounts (Test Multi-User & Admin Revenue):
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <Button
                 type="button"
                 variant="outline"
@@ -194,7 +198,28 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                 className="h-10 rounded-xl text-xs font-bold justify-start px-3 border-emerald-500/30 hover:bg-emerald-500/10"
               >
                 <GraduationCap size={14} className="mr-2 text-emerald-500 shrink-0" />
-                <span className="truncate">Jane (Pro Student)</span>
+                <span className="truncate">Jane (Pro Workspace)</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={() => {
+                  toast.success('Welcome to the Apex Cloud Systems Client Portal!');
+                  onLogin({
+                    id: 'client-portal-cli-1',
+                    name: 'Elena Rostova (Apex Cloud)',
+                    email: 'elena@apexcloud.io',
+                    role: 'client',
+                    clientId: 'cli-1',
+                    plan: 'Client Portal'
+                  });
+                }}
+                className="h-10 rounded-xl text-xs font-bold justify-start px-3 border-amber-500/30 hover:bg-amber-500/10"
+              >
+                <Building2 size={14} className="mr-2 text-amber-500 shrink-0" />
+                <span className="truncate">Customer Client Portal</span>
               </Button>
               <Button
                 type="button"
@@ -225,14 +250,47 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
         {/* Right Authentication Form Column */}
         <div className="lg:col-span-6 p-8 md:p-12 flex flex-col justify-center">
           <div className="max-w-sm mx-auto w-full">
+            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border mb-5">
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  mode !== 'client_portal'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Workspace Sign-In
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('client_portal')}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  mode === 'client_portal'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Customer Client Portal
+              </button>
+            </div>
+
             <h1 className="text-2xl font-extrabold tracking-tight mb-1">
-              {mode === 'login' ? 'Sign in to your workspace' : mode === 'register' ? 'Start your 30-day free trial' : 'Verify your student email'}
+              {mode === 'client_portal'
+                ? 'Customer Client Portal'
+                : mode === 'login'
+                ? 'Sign in to your workspace'
+                : mode === 'register'
+                ? 'Start your 30-day free trial'
+                : 'Verify your student email'}
             </h1>
             <p className="text-sm text-muted-foreground mb-6">
-              {mode === 'login'
+              {mode === 'client_portal'
+                ? 'Log in as a customer to view live project progress, invoices, and direct team channels.'
+                : mode === 'login'
                 ? 'Enter your Student ID or email address to continue.'
                 : mode === 'register'
-                ? 'Join thousands of students mastering their daily workflow.'
+                ? 'Join thousands of users mastering their daily workflow.'
                 : 'Enter the 6-digit verification code sent to your inbox.'}
             </p>
 
@@ -418,6 +476,68 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                       Back to registration
                     </button>
                   </div>
+                </motion.form>
+              )}
+
+              {mode === 'client_portal' && (
+                <motion.form
+                  key="client_portal"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const q = clientLoginForm.emailOrCompany.trim().toLowerCase();
+                    const code = clientLoginForm.accessCode.trim().toUpperCase();
+                    let matchedClientId = 'cli-1';
+                    let matchedName = 'Elena Rostova (Apex Cloud Systems)';
+                    if (q.includes('vanguard') || q.includes('rohan') || code.includes('VANG')) {
+                      matchedClientId = 'cli-2';
+                      matchedName = 'Rohan Mehta (Vanguard Retail Co.)';
+                    } else if (q.includes('northstar') || q.includes('marcus') || code.includes('NSTR')) {
+                      matchedClientId = 'cli-3';
+                      matchedName = 'Marcus Vance (Northstar Logistics)';
+                    } else if (q.includes('biomed') || q.includes('priya') || code.includes('BIOM')) {
+                      matchedClientId = 'cli-4';
+                      matchedName = 'Dr. Priya Nair (BioMed EdTech Lab)';
+                    }
+                    toast.success(`Logged in to ${matchedName} Client Portal`);
+                    onLogin({
+                      id: `client-portal-${matchedClientId}`,
+                      name: matchedName,
+                      email: clientLoginForm.emailOrCompany || 'client@portal.io',
+                      role: 'client',
+                      clientId: matchedClientId,
+                      plan: 'Client Portal'
+                    });
+                  }}
+                  className="space-y-4"
+                >
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">Customer Email or Company</label>
+                    <Input
+                      placeholder="elena@apexcloud.io or Apex Cloud"
+                      value={clientLoginForm.emailOrCompany}
+                      onChange={(e) => setClientLoginForm({ ...clientLoginForm, emailOrCompany: e.target.value })}
+                      required
+                      className="h-11 rounded-xl"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">Portal Access Code</label>
+                    <Input
+                      placeholder="APEX-2026 (or VANG-2026 / NSTR-2026)"
+                      value={clientLoginForm.accessCode}
+                      onChange={(e) => setClientLoginForm({ ...clientLoginForm, accessCode: e.target.value })}
+                      className="h-11 rounded-xl font-mono"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    className="w-full h-11 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    Launch Customer Portal
+                  </Button>
                 </motion.form>
               )}
             </AnimatePresence>
