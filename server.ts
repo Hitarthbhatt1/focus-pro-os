@@ -1505,7 +1505,23 @@ Return strictly valid JSON with this exact schema:
   });
 
   // --- Real-Time Multi-User Collaboration & Enterprise Event Bus WebSocket Server ---
-  const wss = new WebSocketServer({ server: httpServer, path: "/api/ws" });
+  const wss = new WebSocketServer({ noServer: true });
+
+  httpServer.on("upgrade", (req, socket, head) => {
+    const reqUrl = req.url || "/";
+    if (reqUrl.startsWith("/api/ws")) {
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit("connection", ws, req);
+      });
+    } else {
+      // Cleanly accept any Vite client or health-probe WebSocket upgrade so @vite/client never throws "WebSocket closed without opened"
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        try {
+          ws.send(JSON.stringify({ type: "connected" }));
+        } catch {}
+      });
+    }
+  });
 
   interface ConnectedClient {
     ws: WebSocket;

@@ -153,6 +153,7 @@ const CareerEngine = React.lazy(() => import('./components/CareerEngine'));
 const CollaborativePad = React.lazy(() => import('./components/CollaborativePad').then(m => ({ default: m.CollaborativePad })));
 const BusinessOperationsHub = React.lazy(() => import('./components/BusinessOperationsHub').then(m => ({ default: m.BusinessOperationsHub })));
 const EnterpriseERPSuite = React.lazy(() => import('./components/EnterpriseERPSuite').then(m => ({ default: m.EnterpriseERPSuite })));
+const OneBusinessOSBlueprint = React.lazy(() => import('./components/OneBusinessOSBlueprint').then(m => ({ default: m.OneBusinessOSBlueprint })));
 const ClientPortalView = React.lazy(() => import('./components/ClientPortalView').then(m => ({ default: m.ClientPortalView })));
 import { LocalEngineResponse } from './services/LocalAIEngine';
 
@@ -1761,6 +1762,7 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
             <div>
               <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Enterprise ERP (12 Modules)</p>
               <div className="space-y-1">
+                <SidebarLink icon={Briefcase} label="ONE Business OS" active={activeTab === 'ONE Business OS'} onClick={() => { setActiveTab('ONE Business OS'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
                 <SidebarLink icon={Globe} label="Enterprise ERP Suite" active={activeTab === 'Enterprise ERP Suite'} onClick={() => { setActiveTab('Enterprise ERP Suite'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={12} />
                 <SidebarLink icon={Users} label="HR & Payroll" active={activeTab === 'HR & Payroll'} onClick={() => { setActiveTab('HR & Payroll'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
                 <SidebarLink icon={ShoppingCart} label="Sales & Quotations" active={activeTab === 'Sales & Quotations'} onClick={() => { setActiveTab('Sales & Quotations'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
@@ -2171,6 +2173,21 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
             onExitStandaloneSession={onLogout}
             onAddTransaction={addTransaction}
             onAddTask={addTask}
+          />
+        ) : activeTab === 'ONE Business OS' ? (
+          <OneBusinessOSBlueprint
+            clients={clients}
+            setClients={setClients}
+            invoices={invoices}
+            setInvoices={setInvoices}
+            inventory={inventory}
+            setInventory={setInventory}
+            team={team}
+            projects={projects}
+            transactions={transactions}
+            onAddTransaction={addTransaction}
+            onAddTask={addTask}
+            onNavigateTab={setActiveTab}
           />
         ) : activeTab === 'Enterprise ERP Suite' || activeTab === 'HR & Payroll' || activeTab === 'Sales & Quotations' || activeTab === 'Purchase & Vendors' || activeTab === 'Marketing & Campaigns' || activeTab === 'Support & Helpdesk' || activeTab === 'Document Management' || activeTab === 'ERP Admin & RBAC' ? (
           <EnterpriseERPSuite

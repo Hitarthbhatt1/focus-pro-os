@@ -96,6 +96,7 @@ export const CommandPalette = ({
   const navActions = useMemo(
     () => [
       { id: 'dashboard', label: 'Go to Dashboard', category: 'Navigation', icon: LayoutDashboard, action: () => setActiveTab('Dashboard') },
+      { id: 'one-os-blueprint', label: 'Open ONE Business Operating System v1.0 (Cross-Module Workflows, Configurable Tax/Payroll Rules & 20-Section Blueprint)', category: 'Enterprise ERP', icon: Sparkles, action: () => setActiveTab('ONE Business OS') },
       { id: 'erp-suite', label: 'Open 12-Module Enterprise ERP Suite (Multi-Company & RBAC)', category: 'Enterprise ERP', icon: Factory, action: () => setActiveTab('Enterprise ERP Suite') },
       { id: 'erp-hr', label: 'Open HR Management (Employee Profiles, Attendance, Leaves & Payroll)', category: 'Enterprise ERP', icon: Users, action: () => setActiveTab('HR & Payroll') },
       { id: 'erp-sales', label: 'Open Sales Management (Orders, Quotations & Sales Reports)', category: 'Enterprise ERP', icon: TrendingUp, action: () => setActiveTab('Sales & Quotations') },

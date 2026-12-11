@@ -835,6 +835,7 @@ const Dashboard = ({
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {[
+              { label: 'ONE Business OS v1.0', tab: 'ONE Business OS' },
               { label: 'ERP Command Deck', tab: 'Enterprise ERP Suite' },
               { label: 'HR & Payroll', tab: 'HR & Payroll' },
               { label: 'Sales & Quotes', tab: 'Sales & Quotations' },
