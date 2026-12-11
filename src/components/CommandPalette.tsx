@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Search,
   LayoutDashboard,
+  LayoutGrid,
   Target,
   ListTodo,
   GraduationCap,
@@ -25,19 +26,41 @@ import {
   Sparkles,
   Tag,
   ArrowRight,
-  Bot,
   Factory,
   Cpu,
-  ShieldCheck
+  ShieldCheck,
+  Briefcase,
+  Building2,
+  User,
+  Globe,
+  ShoppingCart,
+  Truck,
+  Megaphone,
+  LifeBuoy,
+  Lock,
+  Database,
+  Mail
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { Task, Note, Subject, FlashcardDeck, TaskPriority, ClientDeal, BusinessInvoice, InventoryItem } from '../types';
+import {
+  Task,
+  Note,
+  Subject,
+  FlashcardDeck,
+  TaskPriority,
+  ClientDeal,
+  BusinessInvoice,
+  InventoryItem,
+  WorkspaceMode
+} from '../types';
 import { toast } from 'sonner';
 
 interface CommandPaletteProps {
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
   setActiveTab: (tab: string) => void;
+  activeWorkspace?: WorkspaceMode;
+  onSwitchWorkspace?: (mode: WorkspaceMode, tab?: string) => void;
   setIsTaskModalOpen: (isOpen: boolean) => void;
   setIsFocusModalOpen: (isOpen: boolean) => void;
   tasks?: Task[];
@@ -60,10 +83,50 @@ interface CommandPaletteProps {
   ) => void;
 }
 
+interface PaletteItem {
+  id: string;
+  label: string;
+  subLabel?: string;
+  category: string;
+  icon: any;
+  workspaces?: WorkspaceMode[];
+  action: () => void;
+}
+
+const PERSON_LABELS: Record<WorkspaceMode, { person: string; defaultCategory: string; placeholder: string }> = {
+  student: {
+    person: 'Student',
+    defaultCategory: 'Academic',
+    placeholder: 'Search study tasks, courses, flashcards, notes, or type to add a task...'
+  },
+  business: {
+    person: 'Business Owner',
+    defaultCategory: 'Clients',
+    placeholder: 'Search clients, invoices, stock, tasks, or type to add a task...'
+  },
+  company: {
+    person: 'Company Leader',
+    defaultCategory: 'Enterprise',
+    placeholder: 'Search ERP modules, HR, sales, documents, or type to add a task...'
+  },
+  industrial: {
+    person: 'Plant Manager',
+    defaultCategory: 'Operations',
+    placeholder: 'Search MES work orders, machine OEE, QA, spare parts, or add a shift task...'
+  },
+  personal: {
+    person: 'Individual',
+    defaultCategory: 'Personal',
+    placeholder: 'Search personal tasks, habits, notes, finance, or type to add a task...'
+  }
+};
+
 export const CommandPalette = ({
   isOpen,
   setIsOpen,
   setActiveTab,
+  activeWorkspace = 'student',
+  onSwitchWorkspace,
   setIsTaskModalOpen,
   setIsFocusModalOpen,
   tasks = [],
@@ -80,6 +143,8 @@ export const CommandPalette = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const personMeta = PERSON_LABELS[activeWorkspace] || PERSON_LABELS.student;
+
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 60);
@@ -93,77 +158,94 @@ export const CommandPalette = ({
     setSelectedIndex(0);
   }, [query]);
 
-  const navActions = useMemo(
+  const navigate = (targetWorkspace: WorkspaceMode, tab: string) => {
+    if (targetWorkspace !== activeWorkspace && onSwitchWorkspace) {
+      onSwitchWorkspace(targetWorkspace, tab);
+    } else {
+      setActiveTab(tab);
+    }
+  };
+
+  // All navigation commands tagged with the exact person/workspace they belong to
+  const allNavActions = useMemo<PaletteItem[]>(
     () => [
-      { id: 'dashboard', label: 'Go to Dashboard', category: 'Navigation', icon: LayoutDashboard, action: () => setActiveTab('Dashboard') },
-      { id: 'one-os-blueprint', label: 'Open ONE Business Operating System v1.0 (Cross-Module Workflows, Configurable Tax/Payroll Rules & 20-Section Blueprint)', category: 'Enterprise ERP', icon: Sparkles, action: () => setActiveTab('ONE Business OS') },
-      { id: 'erp-suite', label: 'Open 12-Module Enterprise ERP Suite (Multi-Company & RBAC)', category: 'Enterprise ERP', icon: Factory, action: () => setActiveTab('Enterprise ERP Suite') },
-      { id: 'erp-hr', label: 'Open HR Management (Employee Profiles, Attendance, Leaves & Payroll)', category: 'Enterprise ERP', icon: Users, action: () => setActiveTab('HR & Payroll') },
-      { id: 'erp-sales', label: 'Open Sales Management (Orders, Quotations & Sales Reports)', category: 'Enterprise ERP', icon: TrendingUp, action: () => setActiveTab('Sales & Quotations') },
-      { id: 'erp-purchase', label: 'Open Purchase Management (Vendors, Purchase Orders & Settlements)', category: 'Enterprise ERP', icon: Wallet, action: () => setActiveTab('Purchase & Vendors') },
-      { id: 'erp-marketing', label: 'Open Marketing & Campaigns (Email Funnels, Leads & ROI)', category: 'Enterprise ERP', icon: Sparkles, action: () => setActiveTab('Marketing & Campaigns') },
-      { id: 'erp-support', label: 'Open Support Management (Helpdesk Tickets, Complaints & SLAs)', category: 'Enterprise ERP', icon: ShieldCheck, action: () => setActiveTab('Support & Helpdesk') },
-      { id: 'erp-documents', label: 'Open Document Management (Files, Permissions & Version History)', category: 'Enterprise ERP', icon: FileText, action: () => setActiveTab('Document Management') },
-      { id: 'erp-admin', label: 'Open ERP Administration (RBAC Roles, Workflows & Immutable Audit Logs)', category: 'Enterprise ERP', icon: Settings, action: () => setActiveTab('ERP Admin & RBAC') },
-      { id: 'ind-production', label: 'Open Production & MES Work Orders', category: 'Industrial ERP', icon: Factory, action: () => setActiveTab('Production & MES') },
-      { id: 'ind-machines', label: 'Open Plant Telemetry & Machine OEE', category: 'Industrial ERP', icon: Cpu, action: () => setActiveTab('Plant & Machine OEE') },
-      { id: 'ind-quality', label: 'Open Quality Control (QA/QC) & Batch Inspections', category: 'Industrial ERP', icon: ShieldCheck, action: () => setActiveTab('Quality Control') },
-      { id: 'focus', label: 'Start Focus Session', category: 'Quick Action', icon: Target, action: () => setIsFocusModalOpen(true) },
-      { id: 'add-task', label: 'Open New Task Modal', category: 'Quick Action', icon: ListTodo, action: () => setIsTaskModalOpen(true) },
-      { id: 'ai-mentor', label: 'Open AI Study Mentor & Assistant', category: 'AI Power', icon: Bot, action: () => setActiveTab('AI Assistant') },
-      { id: 'todo', label: 'Go to Tasks & Study Quest Arena', category: 'Navigation', icon: CheckCircle2, action: () => setActiveTab('To Do List') },
-      { id: 'planner', label: 'Go to Academic Planner & Timetable', category: 'Navigation', icon: Calendar, action: () => setActiveTab('Academic Planner') },
-      { id: 'courses', label: 'Go to Coursework & Subjects', category: 'Navigation', icon: GraduationCap, action: () => setActiveTab('My Courses') },
-      { id: 'assignments', label: 'Go to Assignment Tracker', category: 'Navigation', icon: ClipboardList, action: () => setActiveTab('Assignment Tracker') },
-      { id: 'exams', label: 'Go to Exam Tracker', category: 'Navigation', icon: Award, action: () => setActiveTab('Exam Tracker') },
-      { id: 'notes', label: 'Go to Lecture Notes Studio', category: 'Navigation', icon: FileText, action: () => setActiveTab('Lecture Notes') },
-      { id: 'flashcards', label: 'Go to Flashcards & Spaced Repetition', category: 'Navigation', icon: BookOpen, action: () => setActiveTab('Flashcards') },
-      { id: 'academic-tools', label: 'Go to AI Quiz Simulator & Feynman Coach', category: 'AI Power', icon: Book, action: () => setActiveTab('Academic Tools') },
-      { id: 'habits', label: 'Go to Habit Tracker', category: 'Navigation', icon: Dumbbell, action: () => setActiveTab('Habit Tracker') },
-      { id: 'finance', label: 'Go to Student Finance & Wallet', category: 'Navigation', icon: Wallet, action: () => setActiveTab('Finance') },
-      { id: 'zen', label: 'Go to Zen Center & Soundscape', category: 'Navigation', icon: Leaf, action: () => setActiveTab('Zen Center') },
-      { id: 'client-portal', label: 'Open Customer Client Portal (Projects, Invoices & Chat)', category: 'Business Ops', icon: Award, action: () => setActiveTab('Client Portal') },
-      { id: 'crm', label: 'Go to Clients & CRM Pipeline', category: 'Business Ops', icon: TrendingUp, action: () => setActiveTab('Clients & CRM') },
-      { id: 'invoices', label: 'Go to Invoices & Billing', category: 'Business Ops', icon: Wallet, action: () => setActiveTab('Invoices & Billing') },
-      { id: 'inventory', label: 'Go to Inventory & Asset Stock', category: 'Business Ops', icon: Tag, action: () => setActiveTab('Inventory & Assets') },
-      { id: 'team-sops', label: 'Go to Team Directory & SOPs', category: 'Business Ops', icon: Users, action: () => setActiveTab('Team & SOPs') },
-      { id: 'projects', label: 'Go to Project Portfolio', category: 'Navigation', icon: FolderGit2, action: () => setActiveTab('Projects') },
-      { id: 'career', label: 'Go to Career Hub', category: 'Navigation', icon: TrendingUp, action: () => setActiveTab('Career Hub') },
-      { id: 'collab', label: 'Go to Live Multiplayer Study Room', category: 'Navigation', icon: Users, action: () => setActiveTab('Collab Study') },
-      { id: 'insights', label: 'Go to Intelligence & Insights', category: 'Navigation', icon: BarChart3, action: () => setActiveTab('Insights') },
-      { id: 'settings', label: 'Go to Settings', category: 'Navigation', icon: Settings, action: () => setActiveTab('Settings') }
+      // Universal core actions
+      { id: 'dashboard', label: 'Dashboard', subLabel: `${personMeta.person} overview`, category: 'Core', icon: LayoutDashboard, workspaces: ['student', 'business', 'company', 'industrial', 'personal'], action: () => setActiveTab('Dashboard') },
+      { id: 'add-task', label: 'Create New Task', category: 'Quick Action', icon: ListTodo, workspaces: ['student', 'business', 'company', 'industrial', 'personal'], action: () => setIsTaskModalOpen(true) },
+      { id: 'todo', label: 'Tasks & To-Do List', category: 'Core', icon: CheckCircle2, workspaces: ['student', 'business', 'company', 'industrial', 'personal'], action: () => setActiveTab('To Do List') },
+      { id: 'planner', label: activeWorkspace === 'industrial' ? 'Shift Schedule' : activeWorkspace === 'student' ? 'Academic Planner' : 'Planner & Calendar', category: 'Core', icon: Calendar, workspaces: ['student', 'business', 'industrial', 'personal'], action: () => setActiveTab('Academic Planner') },
+      { id: 'inbox', label: 'Inbox & Messages', category: 'Core', icon: Mail, workspaces: ['student', 'business', 'personal'], action: () => setActiveTab('Inbox') },
+      { id: 'finance', label: activeWorkspace === 'student' ? 'Student Wallet' : activeWorkspace === 'personal' ? 'Personal Finance' : 'Finance & Ledger', category: 'Core', icon: Wallet, workspaces: ['student', 'business', 'company', 'personal'], action: () => setActiveTab('Finance') },
+
+      // Student tools
+      { id: 'focus', label: 'Start Focus Session', category: 'Student', icon: Target, workspaces: ['student', 'personal'], action: () => setIsFocusModalOpen(true) },
+      { id: 'courses', label: 'Coursework & Subjects', category: 'Student', icon: GraduationCap, workspaces: ['student'], action: () => navigate('student', 'My Courses') },
+      { id: 'assignments', label: 'Assignment Tracker', category: 'Student', icon: ClipboardList, workspaces: ['student'], action: () => navigate('student', 'Assignment Tracker') },
+      { id: 'exams', label: 'Exam Tracker', category: 'Student', icon: Award, workspaces: ['student'], action: () => navigate('student', 'Exam Tracker') },
+      { id: 'flashcards', label: 'Flashcards & Recall', category: 'Student', icon: BookOpen, workspaces: ['student'], action: () => navigate('student', 'Flashcards') },
+      { id: 'academic-tools', label: 'Academic Tools (Quiz & Feynman Coach)', category: 'Student', icon: Book, workspaces: ['student'], action: () => navigate('student', 'Academic Tools') },
+      { id: 'notes', label: activeWorkspace === 'personal' ? 'Notes & Journal' : 'Lecture Notes', category: activeWorkspace === 'personal' ? 'Personal' : 'Student', icon: FileText, workspaces: ['student', 'personal'], action: () => setActiveTab('Lecture Notes') },
+      { id: 'collab', label: 'Collab Study Room', category: 'Student', icon: Users, workspaces: ['student'], action: () => navigate('student', 'Collab Study') },
+      { id: 'career', label: 'Career Hub', category: 'Student', icon: TrendingUp, workspaces: ['student'], action: () => navigate('student', 'Career Hub') },
+
+      // Business Owner tools
+      { id: 'crm', label: 'Clients & CRM Pipeline', category: 'Business', icon: Building2, workspaces: ['business'], action: () => navigate('business', 'Clients & CRM') },
+      { id: 'invoices', label: 'Invoices & Billing', category: 'Business', icon: Wallet, workspaces: ['business'], action: () => navigate('business', 'Invoices & Billing') },
+      { id: 'client-portal', label: 'Customer Client Portal', category: 'Business', icon: ShieldCheck, workspaces: ['business'], action: () => navigate('business', 'Client Portal') },
+      { id: 'projects', label: 'Client Projects', category: 'Business', icon: FolderGit2, workspaces: ['business'], action: () => navigate('business', 'Projects') },
+      { id: 'inventory', label: activeWorkspace === 'industrial' ? 'Spare Parts Stock' : 'Inventory & Stock', category: activeWorkspace === 'industrial' ? 'Plant' : 'Business', icon: Tag, workspaces: ['business', 'industrial'], action: () => setActiveTab('Inventory & Assets') },
+      { id: 'team-sops', label: activeWorkspace === 'industrial' ? 'Operators & SOPs' : 'Team & SOPs', category: activeWorkspace === 'industrial' ? 'Plant' : 'Business', icon: Users, workspaces: ['business', 'industrial'], action: () => setActiveTab('Team & SOPs') },
+
+      // Company / Enterprise ERP tools
+      { id: 'erp-suite', label: '12-Module Enterprise ERP Suite', category: 'Company ERP', icon: Globe, workspaces: ['company'], action: () => navigate('company', 'Enterprise ERP Suite') },
+      { id: 'one-os-blueprint', label: 'ONE Business OS (Workflows & Rules)', category: 'Company ERP', icon: Briefcase, workspaces: ['company'], action: () => navigate('company', 'ONE Business OS') },
+      { id: 'erp-hr', label: 'HR & Payroll', category: 'Company ERP', icon: Users, workspaces: ['company'], action: () => navigate('company', 'HR & Payroll') },
+      { id: 'erp-sales', label: 'Sales & Quotations', category: 'Company ERP', icon: ShoppingCart, workspaces: ['company'], action: () => navigate('company', 'Sales & Quotations') },
+      { id: 'erp-purchase', label: 'Purchase & Vendors', category: 'Company ERP', icon: Truck, workspaces: ['company', 'industrial'], action: () => setActiveTab('Purchase & Vendors') },
+      { id: 'erp-marketing', label: 'Marketing & Campaigns', category: 'Company ERP', icon: Megaphone, workspaces: ['company'], action: () => navigate('company', 'Marketing & Campaigns') },
+      { id: 'erp-support', label: 'Support & Helpdesk', category: 'Company ERP', icon: LifeBuoy, workspaces: ['company'], action: () => navigate('company', 'Support & Helpdesk') },
+      { id: 'erp-documents', label: 'Document Vault (DMS)', category: 'Company ERP', icon: FileText, workspaces: ['company'], action: () => navigate('company', 'Document Management') },
+      { id: 'erp-admin', label: 'ERP Admin & RBAC', category: 'Company ERP', icon: Lock, workspaces: ['company'], action: () => navigate('company', 'ERP Admin & RBAC') },
+
+      // Industrial / Plant Manager tools
+      { id: 'ind-production', label: 'Production & MES Work Orders', category: 'Plant MES', icon: Factory, workspaces: ['industrial'], action: () => navigate('industrial', 'Production & MES') },
+      { id: 'ind-machines', label: 'Plant & Machine OEE', category: 'Plant MES', icon: Cpu, workspaces: ['industrial'], action: () => navigate('industrial', 'Plant & Machine OEE') },
+      { id: 'ind-quality', label: 'Quality Control (QA/QC)', category: 'Plant MES', icon: ShieldCheck, workspaces: ['industrial'], action: () => navigate('industrial', 'Quality Control') },
+      { id: 'ind-scale', label: 'Scale & Bulk Data Engine', category: 'Plant MES', icon: Database, workspaces: ['industrial'], action: () => navigate('industrial', 'Scale & Bulk Engine') },
+
+      // Personal Life tools
+      { id: 'habits', label: 'Habit Tracker', category: 'Personal', icon: Dumbbell, workspaces: ['personal'], action: () => navigate('personal', 'Habit Tracker') },
+      { id: 'zen', label: 'Zen Center & Soundscape', category: 'Personal', icon: Leaf, workspaces: ['personal'], action: () => navigate('personal', 'Zen Center') },
+      { id: 'insights', label: 'Insights & Analytics', category: activeWorkspace === 'company' ? 'Company ERP' : 'Personal', icon: BarChart3, workspaces: ['personal', 'company'], action: () => setActiveTab('Insights') },
+
+      // Role Switching & Settings
+      { id: 'workspaces-hub', label: 'Switch Person Role / Browse All Workspaces', category: 'Roles', icon: LayoutGrid, workspaces: ['student', 'business', 'company', 'industrial', 'personal'], action: () => setActiveTab('Workspaces') },
+      { id: 'settings', label: 'Settings & Preferences', category: 'Core', icon: Settings, workspaces: ['student', 'business', 'company', 'industrial', 'personal'], action: () => setActiveTab('Settings') }
     ],
-    [setActiveTab, setIsFocusModalOpen, setIsTaskModalOpen]
+    [activeWorkspace, personMeta.person, setActiveTab, setIsFocusModalOpen, setIsTaskModalOpen]
   );
 
   const combinedItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const results: {
-      id: string;
-      label: string;
-      subLabel?: string;
-      category: string;
-      icon: any;
-      action: () => void;
-    }[] = [];
+    const results: PaletteItem[] = [];
 
-    // 1. Instant Quick Task Creation if user types a query
+    // 1. Instant Quick Task Creation tailored to the active person's category
     if (q.length >= 2 && addTask) {
       const cleanTaskTitle = query.trim().replace(/^task:\s*/i, '');
       results.push({
         id: 'quick-create-task',
         label: `Quick Add Task: "${cleanTaskTitle}"`,
-        subLabel: 'Creates a Medium priority Academic task immediately (+120 XP)',
+        subLabel: `Creates a ${personMeta.defaultCategory} task for ${personMeta.person}`,
         category: 'Instant Create',
         icon: Plus,
         action: () => {
-          addTask(cleanTaskTitle, 'Not started', 'Medium', undefined, 25, [], 'Academic');
+          addTask(cleanTaskTitle, 'Not started', 'Medium', undefined, 25, [], personMeta.defaultCategory);
           toast.success(`Created task "${cleanTaskTitle}"`);
         }
       });
     }
 
-    // 2. Matching Tasks
+    // 2. Live Record Search — strictly scoped to the active person's domain
     if (q.length > 0) {
       tasks
         .filter(
@@ -177,9 +259,7 @@ export const CommandPalette = ({
           results.push({
             id: `task-${task.id}`,
             label: task.title,
-            subLabel: `${task.status} · ${task.priority} Priority · ${task.category || 'Personal'}${
-              task.subCategory ? ` / ${task.subCategory}` : ''
-            } (Click to toggle status)`,
+            subLabel: `${task.status} · ${task.priority} Priority · ${task.category || personMeta.defaultCategory}`,
             category: 'Tasks',
             icon: CheckCircle2,
             action: () => {
@@ -193,126 +273,162 @@ export const CommandPalette = ({
           });
         });
 
-      // 3. Matching Lecture Notes
-      notes
-        .filter(
-          (n) =>
-            n.title.toLowerCase().includes(q) ||
-            n.content.toLowerCase().includes(q) ||
-            n.tags.some((tag) => tag.toLowerCase().includes(q))
-        )
-        .slice(0, 4)
-        .forEach((note) => {
-          results.push({
-            id: `note-${note.id}`,
-            label: note.title || 'Untitled Note',
-            subLabel: `Lecture Note ${note.tags.length > 0 ? `· #${note.tags.join(' #')}` : ''}`,
-            category: 'Lecture Notes',
-            icon: FileText,
-            action: () => setActiveTab('Lecture Notes')
+      if (activeWorkspace === 'student' || activeWorkspace === 'personal') {
+        notes
+          .filter(
+            (n) =>
+              n.title.toLowerCase().includes(q) ||
+              n.content.toLowerCase().includes(q) ||
+              n.tags.some((tag) => tag.toLowerCase().includes(q))
+          )
+          .slice(0, 4)
+          .forEach((note) => {
+            results.push({
+              id: `note-${note.id}`,
+              label: note.title || 'Untitled Note',
+              subLabel: `Note ${note.tags.length > 0 ? `· #${note.tags.join(' #')}` : ''}`,
+              category: 'Notes',
+              icon: FileText,
+              action: () => setActiveTab('Lecture Notes')
+            });
           });
-        });
+      }
 
-      // 4. Matching Courses / Subjects
-      subjects
-        .filter((s) => s.name.toLowerCase().includes(q))
-        .slice(0, 3)
-        .forEach((subj) => {
-          const doneCount = subj.chapters.filter((c) => c.completed).length;
-          results.push({
-            id: `subj-${subj.id}`,
-            label: subj.name,
-            subLabel: `Course · ${doneCount}/${subj.chapters.length} chapters mastered`,
-            category: 'Courses',
-            icon: GraduationCap,
-            action: () => setActiveTab('My Courses')
+      if (activeWorkspace === 'student') {
+        subjects
+          .filter((s) => s.name.toLowerCase().includes(q))
+          .slice(0, 3)
+          .forEach((subj) => {
+            const doneCount = subj.chapters.filter((c) => c.completed).length;
+            results.push({
+              id: `subj-${subj.id}`,
+              label: subj.name,
+              subLabel: `Course · ${doneCount}/${subj.chapters.length} chapters mastered`,
+              category: 'Courses',
+              icon: GraduationCap,
+              action: () => setActiveTab('My Courses')
+            });
           });
-        });
 
-      // 5. Matching Flashcard Decks
-      decks
-        .filter((d) => d.name.toLowerCase().includes(q))
-        .slice(0, 3)
-        .forEach((deck) => {
-          results.push({
-            id: `deck-${deck.id}`,
-            label: deck.name,
-            subLabel: `Flashcard Deck · ${deck.cards.length} cards`,
-            category: 'Flashcards',
-            icon: BookOpen,
-            action: () => setActiveTab('Flashcards')
+        decks
+          .filter((d) => d.name.toLowerCase().includes(q))
+          .slice(0, 3)
+          .forEach((deck) => {
+            results.push({
+              id: `deck-${deck.id}`,
+              label: deck.name,
+              subLabel: `Flashcard Deck · ${deck.cards.length} cards`,
+              category: 'Flashcards',
+              icon: BookOpen,
+              action: () => setActiveTab('Flashcards')
+            });
           });
-        });
+      }
 
-      // 6. Matching Clients & CRM Deals
-      clients
-        .filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            c.company.toLowerCase().includes(q) ||
-            (c.industry || '').toLowerCase().includes(q)
-        )
-        .slice(0, 4)
-        .forEach((client) => {
-          results.push({
-            id: `client-${client.id}`,
-            label: `${client.company} (${client.name})`,
-            subLabel: `CRM · ${client.stage} · ₹${(client.dealValue || 0).toLocaleString('en-IN')}`,
-            category: 'Clients & CRM',
-            icon: TrendingUp,
-            action: () => setActiveTab('Clients & CRM')
+      if (activeWorkspace === 'business' || activeWorkspace === 'company') {
+        clients
+          .filter(
+            (c) =>
+              c.name.toLowerCase().includes(q) ||
+              c.company.toLowerCase().includes(q) ||
+              (c.industry || '').toLowerCase().includes(q)
+          )
+          .slice(0, 4)
+          .forEach((client) => {
+            results.push({
+              id: `client-${client.id}`,
+              label: `${client.company} (${client.name})`,
+              subLabel: `CRM · ${client.stage} · ₹${(client.dealValue || 0).toLocaleString('en-IN')}`,
+              category: 'Clients & CRM',
+              icon: TrendingUp,
+              action: () => setActiveTab('Clients & CRM')
+            });
           });
-        });
 
-      // 7. Matching Business Invoices
-      invoices
-        .filter(
-          (inv) =>
-            inv.invoiceNumber.toLowerCase().includes(q) ||
-            inv.clientName.toLowerCase().includes(q)
-        )
-        .slice(0, 3)
-        .forEach((inv) => {
-          results.push({
-            id: `inv-${inv.id}`,
-            label: `${inv.invoiceNumber} — ${inv.clientName}`,
-            subLabel: `Invoice · ${inv.status} · Due ${inv.dueDate}`,
-            category: 'Billing',
-            icon: Wallet,
-            action: () => setActiveTab('Invoices & Billing')
+        invoices
+          .filter(
+            (inv) =>
+              inv.invoiceNumber.toLowerCase().includes(q) ||
+              inv.clientName.toLowerCase().includes(q)
+          )
+          .slice(0, 3)
+          .forEach((inv) => {
+            results.push({
+              id: `inv-${inv.id}`,
+              label: `${inv.invoiceNumber} — ${inv.clientName}`,
+              subLabel: `Invoice · ${inv.status} · Due ${inv.dueDate}`,
+              category: 'Billing',
+              icon: Wallet,
+              action: () => setActiveTab('Invoices & Billing')
+            });
           });
-        });
+      }
 
-      // 8. Matching Inventory & Assets
-      inventory
-        .filter(
-          (item) =>
-            item.name.toLowerCase().includes(q) ||
-            item.sku.toLowerCase().includes(q) ||
-            item.location.toLowerCase().includes(q)
-        )
-        .slice(0, 3)
-        .forEach((item) => {
-          results.push({
-            id: `inv-asset-${item.id}`,
-            label: `${item.name} (${item.sku})`,
-            subLabel: `Inventory · ${item.quantity} in stock · ${item.location}`,
-            category: 'Inventory',
-            icon: Tag,
-            action: () => setActiveTab('Inventory & Assets')
+      if (activeWorkspace === 'business' || activeWorkspace === 'industrial') {
+        inventory
+          .filter(
+            (item) =>
+              item.name.toLowerCase().includes(q) ||
+              item.sku.toLowerCase().includes(q) ||
+              item.location.toLowerCase().includes(q)
+          )
+          .slice(0, 3)
+          .forEach((item) => {
+            results.push({
+              id: `inv-asset-${item.id}`,
+              label: `${item.name} (${item.sku})`,
+              subLabel: `Stock · ${item.quantity} units · ${item.location}`,
+              category: 'Inventory',
+              icon: Tag,
+              action: () => setActiveTab('Inventory & Assets')
+            });
           });
-        });
+      }
     }
 
-    // 9. Matching Navigation & Commands
-    navActions
-      .filter((a) => !q || a.label.toLowerCase().includes(q) || a.category.toLowerCase().includes(q))
-      .forEach((a) => {
-        results.push(a);
+    // 3. Active Person's Navigation Commands First
+    const myNav = allNavActions.filter(
+      (a) =>
+        (!a.workspaces || a.workspaces.includes(activeWorkspace)) &&
+        (!q || a.label.toLowerCase().includes(q) || a.category.toLowerCase().includes(q))
+    );
+    myNav.forEach((a) => results.push(a));
+
+    // 4. Only if actively searching, offer matching tools from other roles clearly labeled as "Switch Role"
+    if (q.length >= 2) {
+      const otherNav = allNavActions.filter(
+        (a) =>
+          a.workspaces &&
+          !a.workspaces.includes(activeWorkspace) &&
+          (a.label.toLowerCase().includes(q) || a.category.toLowerCase().includes(q))
+      );
+      otherNav.slice(0, 4).forEach((a) => {
+        results.push({
+          ...a,
+          category: `Switch to ${a.category}`,
+          subLabel: `Switches workspace role to ${a.category}`
+        });
       });
+    }
 
     return results;
-  }, [query, tasks, notes, subjects, decks, clients, invoices, inventory, navActions, addTask, cycleTaskStatus, setActiveTab]);
+  }, [
+    query,
+    activeWorkspace,
+    personMeta.defaultCategory,
+    personMeta.person,
+    tasks,
+    notes,
+    subjects,
+    decks,
+    clients,
+    invoices,
+    inventory,
+    allNavActions,
+    addTask,
+    cycleTaskStatus,
+    setActiveTab
+  ]);
 
   if (!isOpen) return null;
 
@@ -338,7 +454,7 @@ export const CommandPalette = ({
             <input
               ref={inputRef}
               className="flex h-14 w-full bg-transparent px-3 py-3 text-sm font-medium outline-none placeholder:text-muted-foreground"
-              placeholder="Search tasks, lecture notes, courses, or type to quick-create a task..."
+              placeholder={personMeta.placeholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -372,7 +488,7 @@ export const CommandPalette = ({
           <div className="max-h-[60vh] overflow-y-auto p-2 custom-scrollbar">
             {combinedItems.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground text-center">
-                No matching commands, tasks, or notes found.
+                No matching tools or records found for {personMeta.person}.
               </p>
             ) : (
               <div className="flex flex-col gap-1">
@@ -430,12 +546,12 @@ export const CommandPalette = ({
 
           <div className="px-4 py-2.5 border-t border-border/50 bg-muted/30 flex items-center justify-between text-[11px] text-muted-foreground">
             <span>
-              <strong className="text-foreground">↑↓</strong> to navigate ·{' '}
-              <strong className="text-foreground">Enter</strong> to run ·{' '}
-              <strong className="text-foreground">Esc</strong> to close
+              Scoped to <strong className="text-foreground">{personMeta.person}</strong> ·{' '}
+              <strong className="text-foreground">↑↓</strong> navigate ·{' '}
+              <strong className="text-foreground">Enter</strong> open
             </span>
             <span className="hidden sm:inline">
-              Tip: Type any phrase to create a task on the fly
+              Type any phrase to add a {personMeta.defaultCategory} task
             </span>
           </div>
         </motion.div>

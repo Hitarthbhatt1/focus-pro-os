@@ -66,6 +66,7 @@ export type BusinessHubSection =
 
 interface BusinessOperationsHubProps {
   initialSection?: BusinessHubSection;
+  scope?: 'business' | 'industrial';
   workOrders: IndustrialWorkOrder[];
   setWorkOrders: React.Dispatch<React.SetStateAction<IndustrialWorkOrder[]>>;
   machines: PlantMachineAsset[];
@@ -109,6 +110,7 @@ const MACHINE_STATUSES: MachineOperationalStatus[] = ['Running', 'Idle', 'Mainte
 
 export const BusinessOperationsHub: React.FC<BusinessOperationsHubProps> = ({
   initialSection = 'production',
+  scope,
   workOrders,
   setWorkOrders,
   machines,
@@ -130,6 +132,9 @@ export const BusinessOperationsHub: React.FC<BusinessOperationsHubProps> = ({
   onOpenClientPortal
 }) => {
   const [section, setSection] = useState<BusinessHubSection>(initialSection);
+  const isIndustrialScope =
+    scope === 'industrial' ||
+    (!scope && (initialSection === 'production' || initialSection === 'machines' || initialSection === 'quality' || initialSection === 'scale'));
   const [searchTerm, setSearchTerm] = useState('');
 
   // High-volume windowed pagination state (prevents DOM lag on 1,000+ records)
@@ -1210,8 +1215,6 @@ ${inv.items.map((item) => `<tr><td>${item.description}</td><td class="right">${i
             <strong className="text-foreground">{endIdx.toLocaleString()}</strong> of{' '}
             <strong className="text-foreground">{totalItems.toLocaleString()}</strong> {label}
           </span>
-          <span className="text-muted-foreground/50">·</span>
-          <span className="text-emerald-500 font-bold">Windowed DOM Engine Active</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1256,123 +1259,116 @@ ${inv.items.map((item) => `<tr><td>${item.description}</td><td class="right">${i
     );
   };
 
+  const sectionMeta: Record<string, { title: string; subtitle: string; placeholder: string }> = {
+    production: {
+      title: 'Production & MES',
+      subtitle: 'Track manufacturing work orders, shift output, batch targets, and scrap units.',
+      placeholder: 'Search work orders, batches, SKUs...'
+    },
+    machines: {
+      title: 'Plant & Machine OEE',
+      subtitle: 'Monitor line availability, equipment utilization, and preventive maintenance alerts.',
+      placeholder: 'Search machines, production lines, sensors...'
+    },
+    quality: {
+      title: 'Quality Control & ISO Logs',
+      subtitle: 'Review first-pass yield, batch inspection records, and compliance sign-offs.',
+      placeholder: 'Search QA batches, inspectors, defects...'
+    },
+    scale: {
+      title: 'Scale & Bulk Data Engine',
+      subtitle: 'Process high-volume plant datasets, bulk records, and concurrent operations.',
+      placeholder: 'Search bulk dataset records...'
+    },
+    crm: {
+      title: 'Clients & CRM',
+      subtitle: 'Manage client accounts, pipeline stages, deal values, and account notes.',
+      placeholder: 'Search clients, companies, deal stages...'
+    },
+    invoices: {
+      title: 'Invoices & Billing',
+      subtitle: 'Create GST invoices, track payment status, and manage overdue receivables.',
+      placeholder: 'Search invoices, clients, invoice numbers...'
+    },
+    inventory: {
+      title: isIndustrialScope ? 'Spare Parts & Stock' : 'Inventory & Assets',
+      subtitle: 'Track stock levels, reorder thresholds, unit values, and warehouse SKUs.',
+      placeholder: 'Search SKUs, part numbers, categories...'
+    },
+    team: {
+      title: isIndustrialScope ? 'Shift Operators & Safety SOPs' : 'Team & SOP Playbooks',
+      subtitle: isIndustrialScope
+        ? 'Coordinate shift rosters, operator workloads, and plant safety procedures.'
+        : 'Manage team member roles, capacity load, and standard operating playbooks.',
+      placeholder: 'Search team members, roles, departments...'
+    },
+    sops: {
+      title: isIndustrialScope ? 'Shift Operators & Safety SOPs' : 'Team & SOP Playbooks',
+      subtitle: isIndustrialScope
+        ? 'Maintain standard safety checklists, machine procedures, and compliance guides.'
+        : 'Maintain repeatable operational playbooks and workflow checklists for your team.',
+      placeholder: 'Search SOP playbooks, categories, steps...'
+    }
+  };
+
+  const currentMeta = sectionMeta[section] || sectionMeta.crm;
+
   return (
-    <div className="space-y-8 pb-20 w-full">
-      {/* Header */}
+    <div className="space-y-6 pb-16 w-full">
+      {/* Focused Section Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-500 mb-1">
-            <Factory size={14} />
-            <span>Industrial ERP · MES · Enterprise Operations</span>
-          </div>
-          <h2 className="text-3xl font-extrabold font-display tracking-tight">
-            Industrial Plant &amp; Enterprise Operations Hub
+          <h2 className="text-xl sm:text-2xl font-bold font-display tracking-tight flex items-center gap-2">
+            {isIndustrialScope ? <Factory size={19} className="text-amber-500" /> : <Briefcase size={19} className="text-emerald-500" />}
+            <span>{currentMeta.title}</span>
           </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Unified command center for production work orders (MES), machine OEE telemetry, quality control (QA/QC), CRM, billing, and supply chain inventory.
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+            {currentMeta.subtitle}
           </p>
         </div>
 
-        <div className="relative w-full lg:w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
-          <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search work orders, machines, SKUs, clients..."
-            className="pl-9 h-10 rounded-xl bg-card"
-          />
-        </div>
-      </div>
+        <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+          {(section === 'team' || section === 'sops') && (
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-muted border border-border">
+              <button
+                type="button"
+                onClick={() => setSection('team')}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap',
+                  section === 'team'
+                    ? 'bg-card text-foreground shadow-sm border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Users size={13} />
+                <span>{isIndustrialScope ? 'Shift Operators' : 'Team Directory'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSection('sops')}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap',
+                  section === 'sops'
+                    ? 'bg-card text-foreground shadow-sm border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <ClipboardCheck size={13} />
+                <span>{isIndustrialScope ? 'Safety SOPs' : 'SOP Playbooks'}</span>
+              </button>
+            </div>
+          )}
 
-      {/* Industrial & Enterprise Executive Telemetry Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-muted-foreground">MES Production Output</p>
-            <Factory size={15} className="text-amber-500" />
+          <div className="relative flex-1 lg:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={currentMeta.placeholder}
+              className="pl-9 h-10 rounded-xl bg-card"
+            />
           </div>
-          <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-amber-500">
-            {metrics.totalCompletedUnits.toLocaleString()} / {metrics.totalBatchTarget.toLocaleString()} u
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {metrics.activeWorkOrders} active work orders · {metrics.totalScrapUnits} scrap units
-          </p>
         </div>
-
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-muted-foreground">Plant Machine OEE</p>
-            <Gauge size={15} className="text-emerald-500" />
-          </div>
-          <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-emerald-500">
-            {metrics.avgOee}% OEE
-          </p>
-          <p className={cn('text-xs mt-1', metrics.maintenanceAlerts > 0 ? 'text-amber-500 font-semibold' : 'text-muted-foreground')}>
-            {metrics.runningMachines}/{machines.length} lines running · {metrics.maintenanceAlerts} maintenance alert
-          </p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-muted-foreground">QA First-Pass Yield</p>
-            <ShieldCheck size={15} className="text-indigo-500" />
-          </div>
-          <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
-            {metrics.firstPassYield}% FPY
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {qaLogs.length} batch inspections · {metrics.lowStockCount} SKU stock alerts
-          </p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-card border border-border">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-muted-foreground">Commercial Pipeline &amp; AR</p>
-            <Building2 size={15} className="text-emerald-500" />
-          </div>
-          <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
-            {formatINR(metrics.pipelineValue)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {formatINR(metrics.paidRevenue)} collected · {metrics.avgCapacity}% team load
-          </p>
-        </div>
-      </div>
-
-      {/* Sub-Navigation Segmented Bar */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-muted/40 border border-border w-fit">
-        {(
-          [
-            { id: 'production', label: 'Production & MES', icon: Factory },
-            { id: 'machines', label: 'Plant & Machine OEE', icon: Cpu },
-            { id: 'quality', label: 'Quality Control (QA/QC)', icon: ShieldCheck },
-            { id: 'inventory', label: 'Inventory & Spare Parts', icon: Package },
-            { id: 'crm', label: 'Clients & Contracts', icon: Building2 },
-            { id: 'invoices', label: 'Invoices & Billing', icon: Receipt },
-            { id: 'team', label: 'Workforce & Shifts', icon: Users },
-            { id: 'sops', label: 'Safety SOPs & Playbooks', icon: ClipboardCheck },
-            { id: 'scale', label: 'Scale & Bulk Engine', icon: Database }
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = section === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSection(tab.id)}
-              className={cn(
-                'px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors',
-                active
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-background/60'
-              )}
-            >
-              <Icon size={14} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
       </div>
 
       {/* SECTION 0A: INDUSTRIAL PRODUCTION WORK ORDERS (MES) */}

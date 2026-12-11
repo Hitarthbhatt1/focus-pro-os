@@ -1,14 +1,83 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { Loader2, Target, ShieldCheck, GraduationCap, Users, Sparkles, CheckCircle2, Building2 } from 'lucide-react';
+import {
+  Loader2,
+  Target,
+  ShieldCheck,
+  GraduationCap,
+  Briefcase,
+  Building2,
+  Factory,
+  User,
+  CheckCircle2
+} from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { jwtDecode } from 'jwt-decode';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { WorkspaceMode } from '../types';
+import { cn } from '../lib/utils';
+
+const PERSONA_OPTIONS: Array<{
+  id: WorkspaceMode;
+  personLabel: string;
+  workspaceName: string;
+  desc: string;
+  icon: React.ComponentType<any>;
+  badgeBg: string;
+  activeBorder: string;
+}> = [
+  {
+    id: 'student',
+    personLabel: 'Student',
+    workspaceName: 'Student OS',
+    desc: 'Courses, exams, flashcards & study timer',
+    icon: GraduationCap,
+    badgeBg: 'bg-emerald-600',
+    activeBorder: 'border-emerald-500 bg-emerald-500/10'
+  },
+  {
+    id: 'business',
+    personLabel: 'Business Owner',
+    workspaceName: 'Business OS',
+    desc: 'Clients, invoices, projects & stock',
+    icon: Briefcase,
+    badgeBg: 'bg-blue-600',
+    activeBorder: 'border-blue-500 bg-blue-500/10'
+  },
+  {
+    id: 'company',
+    personLabel: 'Company Leader',
+    workspaceName: 'Company & ERP',
+    desc: 'HR, sales, purchase, DMS & RBAC',
+    icon: Building2,
+    badgeBg: 'bg-indigo-600',
+    activeBorder: 'border-indigo-500 bg-indigo-500/10'
+  },
+  {
+    id: 'industrial',
+    personLabel: 'Plant Manager',
+    workspaceName: 'Industrial Plant',
+    desc: 'Shop-floor MES, OEE & quality control',
+    icon: Factory,
+    badgeBg: 'bg-amber-600',
+    activeBorder: 'border-amber-500 bg-amber-500/10'
+  },
+  {
+    id: 'personal',
+    personLabel: 'Individual',
+    workspaceName: 'Personal Life',
+    desc: 'Daily habits, planner, notes & wallet',
+    icon: User,
+    badgeBg: 'bg-violet-600',
+    activeBorder: 'border-violet-500 bg-violet-500/10'
+  }
+];
 
 export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }) {
   const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'client_portal'>('login');
+  const [selectedPersona, setSelectedPersona] = useState<WorkspaceMode>('student');
   const [loading, setLoading] = useState(false);
   const [clientLoginForm, setClientLoginForm] = useState({
     emailOrCompany: '',
@@ -23,6 +92,16 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
     gender: 'Other',
     otp: ''
   });
+
+  const activePersonaMeta = PERSONA_OPTIONS.find((p) => p.id === selectedPersona) || PERSONA_OPTIONS[0];
+
+  const completeLogin = (user: any, overridePersona?: WorkspaceMode) => {
+    const chosenMode = overridePersona || selectedPersona;
+    onLogin({
+      ...user,
+      workspaceMode: chosenMode
+    });
+  };
 
   const handleGoogleSuccess = async (credentialResponse: any) => {
     try {
@@ -39,12 +118,12 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
       });
       const data = await res.json();
       if (res.ok) {
-        toast.success(`Welcome, ${data.user.name}!`);
-        onLogin(data.user);
+        toast.success(`Welcome, ${data.user.name} (${activePersonaMeta.personLabel})!`);
+        completeLogin(data.user);
       } else {
         toast.error(data.error || 'Google Login failed');
       }
-    } catch (err) {
+    } catch {
       toast.error('An error occurred during Google Login');
     } finally {
       setLoading(false);
@@ -59,7 +138,11 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleLogin = async (e: React.FormEvent, overrideCreds?: { identifier: string; password: string }) => {
+  const handleLogin = async (
+    e: React.FormEvent,
+    overrideCreds?: { identifier: string; password: string },
+    overridePersona?: WorkspaceMode
+  ) => {
     e.preventDefault();
     setLoading(true);
     const payload = overrideCreds || { identifier: formData.identifier, password: formData.password };
@@ -71,12 +154,13 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
       });
       const data = await res.json();
       if (res.ok) {
-        toast.success(`Welcome back, ${data.user.name}`);
-        onLogin(data.user);
+        const persona = PERSONA_OPTIONS.find((p) => p.id === (overridePersona || selectedPersona));
+        toast.success(`Welcome back, ${data.user.name} · ${persona?.workspaceName || 'Workspace'}`);
+        completeLogin(data.user, overridePersona);
       } else {
         toast.error(data.error || 'Login failed');
       }
-    } catch (err) {
+    } catch {
       toast.error('An error occurred during login');
     } finally {
       setLoading(false);
@@ -105,7 +189,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
       } else {
         toast.error(data.error || 'Registration failed');
       }
-    } catch (err) {
+    } catch {
       toast.error('An error occurred during registration');
     } finally {
       setLoading(false);
@@ -123,12 +207,12 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
       });
       const data = await res.json();
       if (res.ok) {
-        toast.success('Registration successful! 30-Day Free Trial Activated.');
-        onLogin(data.user);
+        toast.success(`Account verified! Launching ${activePersonaMeta.workspaceName}.`);
+        completeLogin(data.user);
       } else {
         toast.error(data.error || 'Verification failed');
       }
-    } catch (err) {
+    } catch {
       toast.error('An error occurred during verification');
     } finally {
       setLoading(false);
@@ -140,65 +224,81 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
       <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-emerald-500/10 rounded-full blur-[130px] pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-indigo-500/10 rounded-full blur-[130px] pointer-events-none" />
 
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-card/80 backdrop-blur-2xl border border-border rounded-3xl shadow-2xl overflow-hidden relative z-10">
-        {/* Left Academic Branding & Feature Column */}
-        <div className="lg:col-span-6 p-8 md:p-12 bg-muted/40 border-b lg:border-b-0 lg:border-r border-border flex flex-col justify-between">
+      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-card/85 backdrop-blur-2xl border border-border rounded-3xl shadow-2xl overflow-hidden relative z-10">
+        {/* Left Person Selector & Quick Role Launch Column */}
+        <div className="lg:col-span-6 p-7 md:p-10 bg-muted/40 border-b lg:border-b-0 lg:border-r border-border flex flex-col justify-between gap-6">
           <div>
-            <div className="flex items-center gap-3 mb-8">
-              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md">
-                <Target size={22} strokeWidth={2.5} />
+            <div className="flex items-center gap-2.5 mb-6">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                <Target size={20} strokeWidth={2.5} />
               </div>
-              <span className="text-2xl font-extrabold tracking-tight">Focus Pro</span>
+              <div>
+                <span className="text-xl font-extrabold tracking-tight block leading-none">ONE Focus</span>
+                <span className="text-[11px] text-muted-foreground">Organized Around Who You Are</span>
+              </div>
             </div>
 
-            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight mb-4">
-              The All-in-One Operating System for Businesses, Students &amp; Teams.
+            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight mb-2">
+              One platform, tailored to each person.
             </h2>
-            <p className="text-muted-foreground text-sm md:text-base leading-relaxed mb-8">
-              Manage everything in one place: Client CRM &amp; Invoices, Inventory &amp; Team SOPs, Coursework &amp; Exams, Deep Focus Blocks, Projects, and Financial Ledgers—on Web, Windows, macOS &amp; Mobile.
+            <p className="text-muted-foreground text-sm leading-relaxed mb-5">
+              Choose your role below so only the tools, dashboards, and shortcuts built for you appear when you sign in.
             </p>
 
-            <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="text-emerald-500 shrink-0 mt-0.5" size={18} />
-                <div>
-                  <p className="text-sm font-bold">Multi-User Live Study Rooms & Cloud Sync</p>
-                  <p className="text-xs text-muted-foreground">Collaborate on lecture notes, checklists, and group focus timers in real time.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="text-emerald-500 shrink-0 mt-0.5" size={18} />
-                <div>
-                  <p className="text-sm font-bold">Daily Focus Engine & Habit Streaks</p>
-                  <p className="text-xs text-muted-foreground">Earn XP, climb the campus leaderboard, and automate exam revision schedules.</p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="text-emerald-500 shrink-0 mt-0.5" size={18} />
-                <div>
-                  <p className="text-sm font-bold">Built-in Pro Plans & Admin Command Deck</p>
-                  <p className="text-xs text-muted-foreground">Full multi-tenant user directory, subscription billing, and MRR revenue analytics.</p>
-                </div>
+            {/* Interactive "Who are you?" Persona Cards */}
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                1. Choose who you are
+              </p>
+              <div className="grid grid-cols-1 gap-2">
+                {PERSONA_OPTIONS.map((persona) => {
+                  const Icon = persona.icon;
+                  const isSelected = selectedPersona === persona.id;
+                  return (
+                    <button
+                      key={persona.id}
+                      type="button"
+                      onClick={() => setSelectedPersona(persona.id)}
+                      className={cn(
+                        'w-full flex items-center gap-3 p-2.5 rounded-xl border text-left transition-all',
+                        isSelected
+                          ? persona.activeBorder
+                          : 'bg-background/60 border-border hover:bg-background'
+                      )}
+                    >
+                      <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0', persona.badgeBg)}>
+                        <Icon size={16} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-foreground">{persona.personLabel}</span>
+                          <span className="text-[11px] text-muted-foreground">· {persona.workspaceName}</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground truncate">{persona.desc}</p>
+                      </div>
+                      {isSelected && <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* Instant Demo Access Switcher for Multi-User Testing */}
-          <div className="mt-10 pt-6 border-t border-border/80">
-            <p className="text-xs font-bold text-muted-foreground mb-3">
-              Instant One-Click Demo Accounts (Test Multi-User & Admin Revenue):
+          {/* Instant One-Click Demo Entry by Person */}
+          <div className="pt-4 border-t border-border/80 space-y-2.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Or try instant demo as:
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={loading}
-                onClick={(e) => handleLogin(e, { identifier: 'student@school.edu', password: 'password' })}
-                className="h-10 rounded-xl text-xs font-bold justify-start px-3 border-emerald-500/30 hover:bg-emerald-500/10"
+                onClick={(e) => handleLogin(e, { identifier: 'student@school.edu', password: 'password' }, selectedPersona)}
+                className="h-9 rounded-xl text-xs font-semibold px-3 border-emerald-500/40 hover:bg-emerald-500/10"
               >
-                <GraduationCap size={14} className="mr-2 text-emerald-500 shrink-0" />
-                <span className="truncate">Jane (Pro Workspace)</span>
+                Enter as {activePersonaMeta.personLabel}
               </Button>
               <Button
                 type="button"
@@ -213,42 +313,32 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                     email: 'elena@apexcloud.io',
                     role: 'client',
                     clientId: 'cli-1',
-                    plan: 'Client Portal'
+                    plan: 'Client Portal',
+                    workspaceMode: 'business'
                   });
                 }}
-                className="h-10 rounded-xl text-xs font-bold justify-start px-3 border-amber-500/30 hover:bg-amber-500/10"
+                className="h-9 rounded-xl text-xs font-semibold px-3"
               >
-                <Building2 size={14} className="mr-2 text-amber-500 shrink-0" />
-                <span className="truncate">Customer Client Portal</span>
+                <Building2 size={13} className="mr-1.5 text-amber-500" />
+                Client Portal
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={loading}
-                onClick={(e) => handleLogin(e, { identifier: 'aarav.sharma@university.edu', password: 'password123' })}
-                className="h-10 rounded-xl text-xs font-bold justify-start px-3 border-sky-500/30 hover:bg-sky-500/10"
+                onClick={(e) => handleLogin(e, { identifier: 'hitarth@admin.com', password: '87996711001' }, 'company')}
+                className="h-9 rounded-xl text-xs font-semibold px-3"
               >
-                <Users size={14} className="mr-2 text-sky-500 shrink-0" />
-                <span className="truncate">Aarav (Peer User)</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={loading}
-                onClick={(e) => handleLogin(e, { identifier: 'hitarth@admin.com', password: '87996711001' })}
-                className="h-10 rounded-xl text-xs font-bold justify-start px-3 border-indigo-500/30 hover:bg-indigo-500/10"
-              >
-                <ShieldCheck size={14} className="mr-2 text-indigo-500 shrink-0" />
-                <span className="truncate">Admin Deck</span>
+                <ShieldCheck size={13} className="mr-1.5 text-indigo-500" />
+                Admin
               </Button>
             </div>
           </div>
         </div>
 
         {/* Right Authentication Form Column */}
-        <div className="lg:col-span-6 p-8 md:p-12 flex flex-col justify-center">
+        <div className="lg:col-span-6 p-7 md:p-10 flex flex-col justify-center">
           <div className="max-w-sm mx-auto w-full">
             <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/60 border border-border mb-5">
               <button
@@ -279,18 +369,18 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
               {mode === 'client_portal'
                 ? 'Customer Client Portal'
                 : mode === 'login'
-                ? 'Sign in to your workspace'
+                ? `Sign in as ${activePersonaMeta.personLabel}`
                 : mode === 'register'
-                ? 'Start your 30-day free trial'
-                : 'Verify your student email'}
+                ? `Create your ${activePersonaMeta.personLabel} account`
+                : 'Verify your email'}
             </h1>
             <p className="text-sm text-muted-foreground mb-6">
               {mode === 'client_portal'
-                ? 'Log in as a customer to view live project progress, invoices, and direct team channels.'
+                ? 'Log in as a customer to view live project progress, invoices, and team messages.'
                 : mode === 'login'
-                ? 'Enter your Student ID or email address to continue.'
+                ? `Opens directly into ${activePersonaMeta.workspaceName}. You can switch roles anytime.`
                 : mode === 'register'
-                ? 'Join thousands of users mastering their daily workflow.'
+                ? `Start with only the tools organized for ${activePersonaMeta.workspaceName}.`
                 : 'Enter the 6-digit verification code sent to your inbox.'}
             </p>
 
@@ -305,9 +395,9 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                   className="space-y-4"
                 >
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-foreground">Email or Student ID</label>
+                    <label className="text-xs font-semibold text-foreground">Email or Account ID</label>
                     <Input
-                      placeholder="student@school.edu or STU-54321"
+                      placeholder="you@domain.com"
                       name="identifier"
                       value={formData.identifier}
                       onChange={handleChange}
@@ -328,7 +418,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                     />
                   </div>
                   <Button type="submit" disabled={loading} className="w-full h-11 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
-                    {loading ? <Loader2 className="animate-spin" size={18} /> : 'Sign In to Workspace'}
+                    {loading ? <Loader2 className="animate-spin" size={18} /> : `Sign In to ${activePersonaMeta.workspaceName}`}
                   </Button>
 
                   <div className="relative my-5">
@@ -355,7 +445,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                       onClick={() => setMode('register')}
                       className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
                     >
-                      New student? Create an account & get 30 days free
+                      New here? Create an account &amp; get 30 days free
                     </button>
                   </div>
                 </motion.form>
@@ -379,7 +469,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                     className="h-11 rounded-xl"
                   />
                   <Input
-                    placeholder="University or School Email"
+                    placeholder="Work, School, or Personal Email"
                     type="email"
                     name="email"
                     value={formData.email}
@@ -409,7 +499,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                     disabled={loading}
                     className="w-full h-11 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
                   >
-                    {loading ? <Loader2 className="animate-spin" size={18} /> : 'Start 30-Day Free Trial'}
+                    {loading ? <Loader2 className="animate-spin" size={18} /> : `Create ${activePersonaMeta.personLabel} Workspace`}
                   </Button>
 
                   <div className="relative my-4">
@@ -465,7 +555,7 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                     maxLength={6}
                   />
                   <Button type="submit" disabled={loading} className="w-full h-11 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
-                    {loading ? <Loader2 className="animate-spin" size={18} /> : 'Verify & Launch Workspace'}
+                    {loading ? <Loader2 className="animate-spin" size={18} /> : `Verify & Open ${activePersonaMeta.workspaceName}`}
                   </Button>
                   <div className="text-center">
                     <button
@@ -508,7 +598,8 @@ export default function AuthScreen({ onLogin }: { onLogin: (user: any) => void }
                       email: clientLoginForm.emailOrCompany || 'client@portal.io',
                       role: 'client',
                       clientId: matchedClientId,
-                      plan: 'Client Portal'
+                      plan: 'Client Portal',
+                      workspaceMode: 'business'
                     });
                   }}
                   className="space-y-4"

@@ -93,6 +93,7 @@ export type ERPModuleId =
 
 interface EnterpriseERPSuiteProps {
   initialModule?: ERPModuleId;
+  showModuleTabs?: boolean;
   currentUser?: any;
   clients: ClientDeal[];
   setClients: React.Dispatch<React.SetStateAction<ClientDeal[]>>;
@@ -222,6 +223,7 @@ const ERP_MODULES: {
 
 export const EnterpriseERPSuite: React.FC<EnterpriseERPSuiteProps> = ({
   initialModule = 'analytics',
+  showModuleTabs = true,
   currentUser,
   clients,
   setClients,
@@ -1058,96 +1060,81 @@ export const EnterpriseERPSuite: React.FC<EnterpriseERPSuiteProps> = ({
 
   return (
     <div className="space-y-6 pb-20 w-full">
-      {/* Top Enterprise ERP Command Header with Multi-Company & RBAC Switchers */}
-      <div className="p-6 rounded-2xl bg-card border border-border space-y-5">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-500 mb-1">
-              <Globe size={14} />
-              <span>12-Module Unified Enterprise Resource Planning (ERP)</span>
-              <span>·</span>
-              <span className="font-mono text-amber-500">
-                Central DB: {centralSyncStatus} ({connectedPeers} live terminal{connectedPeers > 1 ? 's' : ''})
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight">
-              Enterprise ERP Command Suite
+      {/* Compact Enterprise ERP Control Bar (Multi-Company, RBAC & Actions) */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-3.5">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold font-display tracking-tight flex items-center gap-2">
+              <Globe size={18} className="text-emerald-500 shrink-0" />
+              <span>Enterprise ERP Command Suite</span>
             </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-              Centralized multi-company database with real-time WebSocket updates, role-based access control (RBAC), automated workflows, and AI executive copilot.
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Multi-company operations with role-based permissions, workflows, and centralized records.
             </p>
           </div>
 
-          {/* Multi-Company Switcher + Active RBAC Role Selector + AI Copilot Button */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 bg-background border border-border rounded-xl px-3 py-1.5">
-              <Building2 size={14} className="text-emerald-500 shrink-0" />
-              <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase text-muted-foreground">
-                  Multi-Company Entity
-                </span>
-                <select
-                  value={selectedCompanyId}
-                  onChange={(e) => {
-                    setSelectedCompanyId(e.target.value);
-                    toast.info(
-                      e.target.value === 'ALL'
-                        ? 'Switched to Consolidated Multi-Company View'
-                        : `Switched entity to ${companies.find((c) => c.id === e.target.value)?.name}`
-                    );
-                  }}
-                  className="bg-transparent text-xs font-extrabold focus:outline-none"
-                >
-                  <option value="ALL">All Consolidated Entities ({companies.length})</option>
-                  {companies.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      [{c.code}] {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {/* Multi-Company Switcher + Active RBAC Role Selector + Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-background border border-border rounded-xl px-2.5 py-1.5 h-9">
+              <Building2 size={13} className="text-emerald-500 shrink-0" />
+              <select
+                aria-label="Multi-Company Entity"
+                value={selectedCompanyId}
+                onChange={(e) => {
+                  setSelectedCompanyId(e.target.value);
+                  toast.info(
+                    e.target.value === 'ALL'
+                      ? 'Switched to Consolidated Multi-Company View'
+                      : `Switched entity to ${companies.find((c) => c.id === e.target.value)?.name}`
+                  );
+                }}
+                className="bg-transparent text-xs font-semibold focus:outline-none max-w-[190px]"
+              >
+                <option value="ALL">All Entities ({companies.length})</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    [{c.code}] {c.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-background border border-border rounded-xl px-3 py-1.5">
-              <Lock size={14} className="text-indigo-500 shrink-0" />
-              <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase text-muted-foreground">
-                  Active RBAC Role
-                </span>
-                <select
-                  value={activeRoleId}
-                  onChange={(e) => {
-                    setActiveRoleId(e.target.value);
-                    const nextR = roles.find((r) => r.roleId === e.target.value);
-                    toast.info(`Switched RBAC Role to: ${nextR?.roleName}`);
-                  }}
-                  className="bg-transparent text-xs font-extrabold focus:outline-none"
-                >
-                  {roles.map((r) => (
-                    <option key={r.roleId} value={r.roleId}>
-                      {r.roleName} {r.canWrite ? '(Read/Write)' : '(Read-Only)'}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex items-center gap-1.5 bg-background border border-border rounded-xl px-2.5 py-1.5 h-9">
+              <Lock size={13} className="text-indigo-500 shrink-0" />
+              <select
+                aria-label="Active RBAC Role"
+                value={activeRoleId}
+                onChange={(e) => {
+                  setActiveRoleId(e.target.value);
+                  const nextR = roles.find((r) => r.roleId === e.target.value);
+                  toast.info(`Switched RBAC Role to: ${nextR?.roleName}`);
+                }}
+                className="bg-transparent text-xs font-semibold focus:outline-none max-w-[180px]"
+              >
+                {roles.map((r) => (
+                  <option key={r.roleId} value={r.roleId}>
+                    {r.roleName} {r.canWrite ? '(Write)' : '(Read)'}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <Button
               onClick={handleGenerateAiExecutiveBriefing}
               disabled={isGeneratingAiBriefing}
-              className="rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white h-11"
+              className="rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white h-9 px-3 whitespace-nowrap"
             >
-              <Sparkles size={14} className="mr-1.5" />
-              {isGeneratingAiBriefing ? 'Analyzing 12 Modules...' : 'AI ERP Briefing'}
+              <Sparkles size={13} className="mr-1.5" />
+              {isGeneratingAiBriefing ? 'Analyzing...' : 'AI Briefing'}
             </Button>
 
             <Button
               variant="outline"
               onClick={handleExportErpBackup}
-              className="rounded-xl text-xs font-bold h-11"
+              className="rounded-xl text-xs font-semibold h-9 px-3 whitespace-nowrap"
               title="Download centralized JSON backup across all 12 ERP modules"
             >
-              <Download size={14} className="mr-1.5" /> Backup DB
+              <Download size={13} className="mr-1.5" /> Backup
             </Button>
           </div>
         </div>
@@ -1156,13 +1143,13 @@ export const EnterpriseERPSuite: React.FC<EnterpriseERPSuiteProps> = ({
         {aiBriefing && (
           <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-extrabold text-emerald-500 uppercase tracking-wider flex items-center gap-1.5">
+              <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                 <Sparkles size={14} /> AI ERP Cross-Module Diagnostic &amp; Action Plan
               </span>
               <button
                 type="button"
                 onClick={() => setAiBriefing(null)}
-                className="text-muted-foreground hover:text-foreground font-bold"
+                className="text-muted-foreground hover:text-foreground font-semibold"
               >
                 Dismiss
               </button>
@@ -1173,29 +1160,31 @@ export const EnterpriseERPSuite: React.FC<EnterpriseERPSuiteProps> = ({
           </div>
         )}
 
-        {/* 12-Module Navigation Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 border-t border-border">
-          {ERP_MODULES.map((mod) => {
-            const Icon = mod.icon;
-            const isActive = activeModule === mod.id;
-            return (
-              <button
-                key={mod.id}
-                type="button"
-                onClick={() => setActiveModule(mod.id)}
-                className={cn(
-                  'px-3 py-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5',
-                  isActive
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                    : 'bg-background/70 hover:bg-muted border-border text-foreground'
-                )}
-              >
-                <Icon size={15} className={cn('shrink-0', isActive ? 'text-white' : 'text-emerald-500')} />
-                <span className="text-xs font-bold truncate">{mod.shortLabel}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Clean Single-Row Scrollable 12-Module Tab Strip (shown on consolidated ERP Suite view only) */}
+        {showModuleTabs && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pt-2.5 pb-1 border-t border-border/70 custom-scrollbar">
+            {ERP_MODULES.map((mod) => {
+              const Icon = mod.icon;
+              const isActive = activeModule === mod.id;
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => setActiveModule(mod.id)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0',
+                    isActive
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                      : 'bg-background hover:bg-muted border-border text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <Icon size={13} className={cn('shrink-0', isActive ? 'text-white' : 'text-emerald-500')} />
+                  <span>{mod.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Global ERP Module Search & Context Strip */}

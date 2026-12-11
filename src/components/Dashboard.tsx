@@ -36,7 +36,24 @@ import {
   Factory,
   Cpu,
   Gauge,
-  ShieldCheck
+  ShieldCheck,
+  Briefcase,
+  Building2,
+  User,
+  LayoutGrid,
+  ShoppingCart,
+  Truck,
+  Receipt,
+  Package,
+  FolderGit2,
+  Megaphone,
+  LifeBuoy,
+  FileText,
+  Lock,
+  Database,
+  Globe,
+  ClipboardCheck,
+  Leaf
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -189,7 +206,7 @@ const Dashboard = ({
   addNote,
   addStudySession,
   exams = [],
-  workspaceMode = 'all',
+  workspaceMode = 'business',
   setWorkspaceMode,
   workOrders = [],
   machines = [],
@@ -208,13 +225,14 @@ const Dashboard = ({
   const [isPlanMyDayModalOpen, setIsPlanMyDayModalOpen] = useState(false);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
 
-  // Floating Quick Note Scratchpad State (auto-persisted draft)
-  const [isQuickNoteOpen, setIsQuickNoteOpen] = useState(false);
-  const [quickNoteTitle, setQuickNoteTitle] = useLocalStorage<string>('quick_note_title_draft', '');
-  const [quickNoteDraft, setQuickNoteDraft] = useLocalStorage<string>('quick_note_body_draft', '');
-  const [quickNoteTag, setQuickNoteTag] = useState<string>('QuickThought');
-  const [isDictatingQuickNote, setIsDictatingQuickNote] = useState(false);
-  const quickNoteRecognitionRef = useRef<any>(null);
+  // Clean Dashboard Section Tabs (keeps each view focused & scannable)
+  const [dashboardSection, setDashboardSection] = useState<'overview' | 'tasks' | 'analytics' | 'notes'>('overview');
+
+  useEffect(() => {
+    if (dashboardSection === 'analytics' && workspaceMode !== 'student' && workspaceMode !== 'personal') {
+      setDashboardSection('overview');
+    }
+  }, [workspaceMode, dashboardSection]);
 
   // Dashboard Task Queue Category Filter & Inline Subtask State
   const [dashboardCategoryFilter, setDashboardCategoryFilter] = useState<string>('All');
@@ -232,73 +250,6 @@ const Dashboard = ({
     if (dashboardCategoryFilter === 'All') return filteredTasks;
     return filteredTasks.filter((t) => (t.category || 'Personal') === dashboardCategoryFilter);
   }, [filteredTasks, dashboardCategoryFilter]);
-
-  const toggleQuickNoteVoice = () => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      toast.info('Voice dictation is not supported in this browser.');
-      return;
-    }
-    if (isDictatingQuickNote && quickNoteRecognitionRef.current) {
-      quickNoteRecognitionRef.current.stop();
-      setIsDictatingQuickNote(false);
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang = 'en-US';
-    recognition.onresult = (event: any) => {
-      const transcript = event.results?.[0]?.[0]?.transcript;
-      if (transcript) {
-        setQuickNoteDraft((prev) => (prev ? `${prev} ${transcript}` : transcript));
-      }
-      setIsDictatingQuickNote(false);
-    };
-    recognition.onerror = () => setIsDictatingQuickNote(false);
-    recognition.onend = () => setIsDictatingQuickNote(false);
-    quickNoteRecognitionRef.current = recognition;
-    recognition.start();
-    setIsDictatingQuickNote(true);
-    toast.info('Listening... dictate your quick note.');
-  };
-
-  const handleSaveQuickNote = (convertToTask = false) => {
-    const content = quickNoteDraft.trim();
-    if (!content) {
-      toast.error('Jot down a thought first!');
-      return;
-    }
-
-    const derivedTitle =
-      quickNoteTitle.trim() ||
-      content.split('\n')[0].replace(/[#*-]/g, '').trim().slice(0, 48) ||
-      'Quick Dashboard Note';
-
-    if (convertToTask) {
-      addTask(derivedTitle, 'Not started', 'Medium');
-      toast.success(`Converted thought to task: "${derivedTitle}"`);
-    } else {
-      if (addNote) {
-        addNote({
-          title: derivedTitle,
-          content,
-          date: new Date().toISOString(),
-          tags: [quickNoteTag, 'QuickNote']
-        });
-      }
-      addBrainDump(content);
-      toast.success(`Quick Note saved: "${derivedTitle}"`, {
-        action: {
-          label: 'View Notes',
-          onClick: () => setActiveTab('Lecture Notes')
-        }
-      });
-    }
-
-    setQuickNoteTitle('');
-    setQuickNoteDraft('');
-  };
 
   const [topPriorities, setTopPriorities] = useLocalStorage<{ id: string; text: string; completed: boolean }[]>(
     'top_priorities',
@@ -444,7 +395,7 @@ const Dashboard = ({
       kind: 'Exam' | 'Assignment' | 'Client' | 'Invoice';
     }> = [];
 
-    if (workspaceMode !== 'business') {
+    if (workspaceMode === 'student') {
       (exams || [])
         .filter((e) => !e.completed)
         .forEach((e) => {
@@ -476,7 +427,7 @@ const Dashboard = ({
         });
     }
 
-    if (workspaceMode !== 'student') {
+    if (workspaceMode === 'business' || workspaceMode === 'company') {
       (clients || [])
         .filter((c) => c.stage !== 'Archived' && c.nextFollowUp)
         .forEach((c) => {
@@ -620,7 +571,7 @@ const Dashboard = ({
     let timeOfDay = 'Good morning';
     if (hour >= 12 && hour < 17) timeOfDay = 'Good afternoon';
     else if (hour >= 17) timeOfDay = 'Good evening';
-    const firstName = (userProfile?.name || 'Student').split(' ')[0];
+    const firstName = (userProfile?.name || 'there').split(' ')[0];
     return `${timeOfDay}, ${firstName}.`;
   }, [localNow, userProfile?.name]);
 
@@ -710,24 +661,46 @@ const Dashboard = ({
     setQuickExpenseAmount('');
   };
 
+  const dashboardTabs = useMemo(() => {
+    const base: Array<{ id: 'overview' | 'tasks' | 'analytics' | 'notes'; label: string }> = [
+      { id: 'overview', label: 'Overview' },
+      { id: 'tasks', label: 'Tasks & Schedule' }
+    ];
+    if (workspaceMode === 'student' || workspaceMode === 'personal') {
+      base.push({ id: 'analytics', label: workspaceMode === 'student' ? 'Focus & Leaderboard' : 'Focus Analytics' });
+    }
+    base.push({
+      id: 'notes',
+      label: workspaceMode === 'industrial' ? 'Shift Notes & Costs' : 'Notes & Finance'
+    });
+    return base;
+  }, [workspaceMode]);
+
   return (
-    <div className="flex flex-col gap-8 pb-20 w-full relative">
-      {/* Top Greeting & Primary Daily Actions */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+    <div className="flex flex-col gap-6 pb-16 w-full relative">
+      {/* Top Greeting & Primary Action */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mb-1">
-            <span>
-              Level {userProfile?.level || 1}{' '}
-              {workspaceMode === 'industrial'
-                ? 'Plant Director'
+            <span className="font-semibold text-foreground">
+              {workspaceMode === 'student'
+                ? 'Student · Student OS'
                 : workspaceMode === 'business'
-                ? 'Operations Lead'
-                : workspaceMode === 'student'
-                ? 'Scholar'
-                : 'Universal Industrial & Enterprise OS'}
+                ? 'Business Owner · Business OS'
+                : workspaceMode === 'company'
+                ? 'Company Leader · Enterprise ERP'
+                : workspaceMode === 'industrial'
+                ? 'Plant Manager · Industrial MES'
+                : 'Individual · Personal Life'}
             </span>
-            <span>·</span>
-            <span className="font-mono tabular-nums">{userProfile?.xp || 250} XP</span>
+            {(workspaceMode === 'student' || workspaceMode === 'personal') && (
+              <>
+                <span>·</span>
+                <span className="font-mono tabular-nums">
+                  Level {userProfile?.level || 1} ({userProfile?.xp || 250} XP)
+                </span>
+              </>
+            )}
             <span>·</span>
             <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
               {userProfile?.plan || 'Free Trial'}
@@ -745,212 +718,180 @@ const Dashboard = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {setWorkspaceMode && (
-            <div className="p-1 rounded-xl bg-muted/50 border border-border flex items-center gap-1">
-              {(
-                [
-                  { id: 'all', label: 'All-in-One OS' },
-                  { id: 'industrial', label: 'Industrial' },
-                  { id: 'business', label: 'Business' },
-                  { id: 'student', label: 'Student' }
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setWorkspaceMode(m.id)}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-colors',
-                    workspaceMode === m.id
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+          {workspaceMode === 'company' ? (
+            <>
+              <Button
+                onClick={() => setActiveTab('ONE Business OS')}
+                className="h-10 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+              >
+                <Briefcase size={15} className="mr-1.5" />
+                ONE Business OS
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleGenerateBriefing}
+                className="h-10 px-4 rounded-xl font-bold text-xs whitespace-nowrap"
+              >
+                <Brain size={15} className="mr-1.5 text-cyan-500" />
+                Executive Briefing
+              </Button>
+            </>
+          ) : workspaceMode === 'business' ? (
+            <>
+              <Button
+                onClick={() => setActiveTab('Client Portal')}
+                className="h-10 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+              >
+                <ShieldCheck size={15} className="mr-1.5" />
+                Open Client Portal
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handleGenerateBriefing}
+                className="h-10 px-4 rounded-xl font-bold text-xs whitespace-nowrap"
+              >
+                <Brain size={15} className="mr-1.5 text-indigo-500" />
+                Daily Briefing
+              </Button>
+            </>
+          ) : workspaceMode === 'industrial' ? (
+            <Button
+              onClick={() => setActiveTab('Production & MES')}
+              className="h-10 px-4 rounded-xl font-bold text-xs bg-amber-600 hover:bg-amber-700 text-white whitespace-nowrap"
+            >
+              <Factory size={15} className="mr-1.5" />
+              Open Shop Floor MES
+            </Button>
+          ) : workspaceMode === 'student' ? (
+            <>
+              <Button
+                onClick={() => setIsPlanMyDayModalOpen(true)}
+                className="h-10 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+              >
+                <Sparkles size={15} className="mr-1.5" />
+                Plan Study Day
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setActiveTab('Collab Study')}
+                className="h-10 px-4 rounded-xl font-bold text-xs whitespace-nowrap"
+              >
+                <Users size={15} className="mr-1.5 text-indigo-500" />
+                Study Room
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                onClick={() => setIsPlanMyDayModalOpen(true)}
+                className="h-10 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+              >
+                <Sparkles size={15} className="mr-1.5" />
+                Plan My Day
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setActiveTab('Zen Center')}
+                className="h-10 px-4 rounded-xl font-bold text-xs whitespace-nowrap"
+              >
+                <Leaf size={15} className="mr-1.5 text-emerald-500" />
+                Zen Center
+              </Button>
+            </>
           )}
-
-          <Button
-            onClick={() => setIsPlanMyDayModalOpen(true)}
-            className="h-10 px-4 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-          >
-            <Sparkles size={15} className="mr-1.5" />
-            Plan My Day
-          </Button>
-          <Button
-            variant="outline"
-            onClick={handleGenerateBriefing}
-            className="h-10 px-4 rounded-xl font-bold text-xs"
-          >
-            <Brain size={15} className="mr-1.5 text-indigo-500" />
-            Daily Briefing
-          </Button>
-          <Button
-            onClick={() => setActiveTab('Enterprise ERP Suite')}
-            className="h-10 px-4 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
-          >
-            <Factory size={15} className="mr-1.5" />
-            12-Module ERP Suite
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              setActiveTab(
-                workspaceMode === 'industrial'
-                  ? 'Production & MES'
-                  : workspaceMode === 'business'
-                  ? 'Clients & CRM'
-                  : 'Collab Study'
-              )
-            }
-            className="h-10 px-4 rounded-xl font-bold text-xs"
-          >
-            <Cpu size={15} className="mr-1.5 text-amber-500" />
-            {workspaceMode === 'industrial'
-              ? 'MES Floor Deck'
-              : workspaceMode === 'business'
-              ? 'Open CRM & Deals'
-              : 'Live Room'}
-          </Button>
         </div>
       </div>
 
-      {/* Unified 12-Module Enterprise ERP Suite Quick Launch Strip */}
-      {workspaceMode !== 'student' && (
-        <div className="p-4 rounded-2xl bg-card border border-emerald-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[11px] font-extrabold uppercase tracking-wider">
-                Unified 12-Module ERP Core
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Multi-Company · RBAC Permissions · Real-Time WebSockets · Workflow Automation · Immutable Audit Log
-              </span>
-            </div>
-            <h2 className="text-sm font-extrabold">
-              Complete Enterprise Resource Planning across HR, Finance, CRM, Projects, Inventory, Sales, Purchase, Marketing, Support, Analytics, Documents &amp; Admin
-            </h2>
+      {/* INDUSTRIAL WORKSPACE: Plant, MES & Machine OEE KPIs + Quick Launch */}
+      {workspaceMode === 'industrial' && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <button
+              type="button"
+              onClick={() => setActiveTab('Production & MES')}
+              className="text-left p-5 rounded-2xl bg-card border border-border hover:border-amber-500/40 transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-muted-foreground">MES Production Output</p>
+                <Factory size={15} className="text-amber-500" />
+              </div>
+              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-amber-500">
+                {workOrders.reduce((s, w) => s + w.completedUnits, 0).toLocaleString()} /{' '}
+                {workOrders.reduce((s, w) => s + w.batchQuantity, 0).toLocaleString()} u
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {workOrders.filter((w) => w.status === 'In Production').length} active batches ·{' '}
+                {workOrders.reduce((s, w) => s + w.scrapUnits, 0)} scrap units
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('Plant & Machine OEE')}
+              className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-muted-foreground">Plant Machine OEE</p>
+                <Gauge size={15} className="text-emerald-500" />
+              </div>
+              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-emerald-500">
+                {machines.length
+                  ? Math.round(machines.reduce((s, m) => s + m.oeePercent, 0) / machines.length)
+                  : 0}
+                % OEE
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {machines.filter((m) => m.status === 'Running').length}/{machines.length} lines running ·{' '}
+                {machines.filter((m) => m.status === 'Maintenance' || m.status === 'Fault').length} maintenance alert
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('Quality Control')}
+              className="text-left p-5 rounded-2xl bg-card border border-border hover:border-indigo-500/40 transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-muted-foreground">QA First-Pass Yield</p>
+                <ShieldCheck size={15} className="text-indigo-500" />
+              </div>
+              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+                {(() => {
+                  const samples = qaLogs.reduce((s, q) => s + q.sampleSize, 0);
+                  const defects = qaLogs.reduce((s, q) => s + q.defectsFound, 0);
+                  return samples > 0
+                    ? `${Math.max(0, Math.round(((samples - defects) / samples) * 1000) / 10)}%`
+                    : '100%';
+                })()}{' '}
+                FPY
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {qaLogs.length} ISO batch inspections · {qaLogs.filter((q) => q.result === 'Pass').length} passed
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('Inventory & Assets')}
+              className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-muted-foreground">Industrial Parts &amp; SKUs</p>
+                <Cpu size={15} className="text-emerald-500" />
+              </div>
+              <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+                {inventory.reduce((s, i) => s + i.quantity, 0)} Units
+              </p>
+              <p className={cn('text-xs mt-1', inventory.some((i) => i.quantity <= i.minStock) ? 'text-amber-500 font-semibold' : 'text-muted-foreground')}>
+                {inventory.filter((i) => i.quantity <= i.minStock).length} low-stock alerts · {inventory.length} SKUs
+              </p>
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {[
-              { label: 'ONE Business OS v1.0', tab: 'ONE Business OS' },
-              { label: 'ERP Command Deck', tab: 'Enterprise ERP Suite' },
-              { label: 'HR & Payroll', tab: 'HR & Payroll' },
-              { label: 'Sales & Quotes', tab: 'Sales & Quotations' },
-              { label: 'Purchase & POs', tab: 'Purchase & Vendors' },
-              { label: 'Marketing', tab: 'Marketing & Campaigns' },
-              { label: 'Support SLA', tab: 'Support & Helpdesk' },
-              { label: 'Documents', tab: 'Document Management' },
-              { label: 'Admin & RBAC', tab: 'ERP Admin & RBAC' }
-            ].map((item, idx) => (
-              <button
-                key={item.tab}
-                type="button"
-                onClick={() => setActiveTab(item.tab)}
-                className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-bold transition-all border',
-                  idx === 0
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
-                    : 'bg-background hover:border-emerald-500/50 border-border text-foreground'
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        </>
       )}
 
-      {/* Industrial Plant, MES & Machine OEE Telemetry Strip (Shown in All-in-One and Industrial modes) */}
-      {(workspaceMode === 'all' || workspaceMode === 'industrial') && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab('Production & MES')}
-            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-amber-500/40 transition-all group"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-muted-foreground">MES Production Output</p>
-              <Factory size={15} className="text-amber-500" />
-            </div>
-            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-amber-500">
-              {workOrders.reduce((s, w) => s + w.completedUnits, 0).toLocaleString()} /{' '}
-              {workOrders.reduce((s, w) => s + w.batchQuantity, 0).toLocaleString()} u
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {workOrders.filter((w) => w.status === 'In Production').length} active batches ·{' '}
-              {workOrders.reduce((s, w) => s + w.scrapUnits, 0)} scrap units
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('Plant & Machine OEE')}
-            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-muted-foreground">Plant Machine OEE</p>
-              <Gauge size={15} className="text-emerald-500" />
-            </div>
-            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-emerald-500">
-              {machines.length
-                ? Math.round(machines.reduce((s, m) => s + m.oeePercent, 0) / machines.length)
-                : 0}
-              % OEE
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {machines.filter((m) => m.status === 'Running').length}/{machines.length} lines running ·{' '}
-              {machines.filter((m) => m.status === 'Maintenance' || m.status === 'Fault').length} maintenance alert
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('Quality Control')}
-            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-indigo-500/40 transition-all group"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-muted-foreground">QA First-Pass Yield</p>
-              <ShieldCheck size={15} className="text-indigo-500" />
-            </div>
-            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
-              {(() => {
-                const samples = qaLogs.reduce((s, q) => s + q.sampleSize, 0);
-                const defects = qaLogs.reduce((s, q) => s + q.defectsFound, 0);
-                return samples > 0
-                  ? `${Math.max(0, Math.round(((samples - defects) / samples) * 1000) / 10)}%`
-                  : '100%';
-              })()}{' '}
-              FPY
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {qaLogs.length} ISO batch inspections · {qaLogs.filter((q) => q.result === 'Pass').length} passed
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('Inventory & Assets')}
-            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all group"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-muted-foreground">Industrial Parts &amp; SKUs</p>
-              <Cpu size={15} className="text-emerald-500" />
-            </div>
-            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
-              {inventory.reduce((s, i) => s + i.quantity, 0)} Units
-            </p>
-            <p className={cn('text-xs mt-1', inventory.some((i) => i.quantity <= i.minStock) ? 'text-amber-500 font-semibold' : 'text-muted-foreground')}>
-              {inventory.filter((i) => i.quantity <= i.minStock).length} low-stock alerts · {inventory.length} SKUs
-            </p>
-          </button>
-        </div>
-      )}
-
-      {/* Executive Business & Operations Pulse Strip (Shown in All-in-One and Business modes) */}
-      {(workspaceMode === 'all' || workspaceMode === 'business') && (
+      {/* BUSINESS & COMPANY KPI STRIP */}
+      {(workspaceMode === 'business' || workspaceMode === 'company') && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <button
             type="button"
@@ -1016,8 +957,8 @@ const Dashboard = ({
         </div>
       )}
 
-      {/* 5-Column Daily Academic & Focus Metric Strip (Shown in All-in-One and Student modes) */}
-      {(workspaceMode === 'all' || workspaceMode === 'student') && (
+      {/* STUDENT WORKSPACE: 5-Column Daily Academic & Focus Metric Strip */}
+      {workspaceMode === 'student' && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           {quickStats.map((stat) => (
             <button
@@ -1035,10 +976,89 @@ const Dashboard = ({
         </div>
       )}
 
-      {/* Row 1: Focus Timer + Top 3 Daily Priorities + Campus Leaderboard */}
+      {/* PERSONAL WORKSPACE: 4-Column Personal Life KPI Strip */}
+      {workspaceMode === 'personal' && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab('To Do List')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">Personal Tasks Done</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-emerald-500">
+              {filteredTasks.filter((t) => t.status === 'Completed').length}/{filteredTasks.length}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {filteredTasks.filter((t) => t.status !== 'Completed').length} remaining today
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('Habit Tracker')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">Daily Habits Tracked</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              {habits.filter((h) => h.current >= h.goal).length}/{habits.length}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">Daily rituals completed</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('Finance')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">Monthly Net Cash</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1 text-emerald-500">
+              ₹{(monthlyIncome - monthlySpent).toLocaleString('en-IN')}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Inflow ₹{monthlyIncome.toLocaleString('en-IN')} · Spent ₹{monthlySpent.toLocaleString('en-IN')}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('Zen Center')}
+            className="text-left p-5 rounded-2xl bg-card border border-border hover:border-emerald-500/40 transition-all"
+          >
+            <p className="text-xs font-semibold text-muted-foreground">7-Day Deep Focus</p>
+            <p className="text-2xl font-extrabold font-mono tabular-nums mt-1">
+              {focus7DayStats.totalHoursStr}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">{focus7DayStats.goalMetDays}/7 daily goals met</p>
+          </button>
+        </div>
+      )}
+
+      {/* Clean Segmented Section Tabs (keeps dashboard calm & organized) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-muted/50 border border-border/70 overflow-x-auto max-w-full">
+          {dashboardTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setDashboardSection(tab.id)}
+              className={cn(
+                'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap',
+                dashboardSection === tab.id
+                  ? 'bg-background text-foreground shadow-sm border border-border/70'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-muted-foreground hidden sm:inline">
+          {filteredTasks.filter((t) => t.status !== 'Completed').length} open tasks · {timedItems.length} scheduled today
+        </span>
+      </div>
+
+      {/* OVERVIEW (Student & Personal): Focus Timer + Top 3 Priorities */}
+      {dashboardSection === 'overview' && (workspaceMode === 'student' || workspaceMode === 'personal') && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Live Pomodoro Focus Engine (4 cols) */}
-        <div className="lg:col-span-4">
+        {/* Live Pomodoro Focus Engine */}
+        <div className="lg:col-span-6">
           <FocusTimerCard
             appSettings={appSettings || { pomodoroWork: 25, pomodoroBreak: 5 }}
             updateTimerPreset={updateTimerPreset}
@@ -1046,8 +1066,8 @@ const Dashboard = ({
           />
         </div>
 
-        {/* Today's Top 3 High-Impact Priorities (4 cols) */}
-        <div className="lg:col-span-4 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+        {/* Today's Top 3 High-Impact Priorities */}
+        <div className="lg:col-span-6 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -1125,79 +1145,26 @@ const Dashboard = ({
           </div>
 
           <div className="mt-5 pt-4 border-t border-border flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Need a structured study block?</span>
+            <span className="text-muted-foreground">
+              {workspaceMode === 'student' ? 'Need a structured study block?' : 'Want calm focus audio?'}
+            </span>
             <button
-              onClick={() => setActiveTab('Academic Tools')}
+              onClick={() => setActiveTab(workspaceMode === 'student' ? 'Academic Tools' : 'Zen Center')}
               className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
             >
-              Open Syllabus Analyzer →
+              {workspaceMode === 'student' ? 'Open Syllabus Analyzer →' : 'Open Zen Center →'}
             </button>
           </div>
         </div>
 
-        {/* Multi-User Campus Study Leaderboard (4 cols) */}
-        <div className="lg:col-span-4 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-base font-extrabold tracking-tight flex items-center gap-2">
-                  <Trophy size={18} className="text-amber-500" />
-                  Campus Scholar Leaderboard
-                </h3>
-                <p className="text-xs text-muted-foreground">Live multi-user XP & study streak rankings</p>
-              </div>
-              <button
-                onClick={() => setActiveTab('Collab Study')}
-                className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-              >
-                Study Together
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {leaderboard.map((peer, idx) => (
-                <div
-                  key={peer.id}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-background/70 border border-border/70"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xs font-mono font-bold text-muted-foreground w-4 tabular-nums">
-                      0{idx + 1}
-                    </span>
-                    <img
-                      src={peer.avatar}
-                      alt={peer.name}
-                      referrerPolicy="no-referrer"
-                      className="w-8 h-8 rounded-lg object-cover border border-border shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold truncate">{peer.name}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {peer.plan} · {peer.streak}d streak
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-xs font-mono font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                      {peer.xp.toLocaleString()} XP
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Complete tasks (+100 XP) & focus sessions</span>
-            <span className="font-mono font-bold tabular-nums">{userProfile?.xp || 250} XP</span>
-          </div>
-        </div>
       </div>
+      )}
 
-      {/* New Row: Last 7 Days Focus Session Logs (Recharts BarChart) + Exam & Assignment Countdown Study Quest Generator */}
+      {/* ANALYTICS TAB (Student & Personal): 7-Day Focus Chart + Campus Leaderboard */}
+      {dashboardSection === 'analytics' && (workspaceMode === 'student' || workspaceMode === 'personal') && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* 7-Day Focus Session Recharts BarChart + Quick Logger (7 cols) */}
-        <div className="lg:col-span-7 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+        {/* 7-Day Focus Session Recharts BarChart + Quick Logger */}
+        <div className={cn(workspaceMode === 'student' ? 'lg:col-span-8' : 'lg:col-span-12', 'bg-card border border-border rounded-2xl p-6 flex flex-col justify-between')}>
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
               <div>
@@ -1358,28 +1325,92 @@ const Dashboard = ({
           </form>
         </div>
 
-        {/* Upcoming Deadlines, Client Follow-Ups & Exam Radar (5 cols) */}
-        <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+        {/* Multi-User Campus Study Leaderboard (Student Only — lives cleanly in Focus & Leaderboard tab) */}
+        {workspaceMode === 'student' && (
+        <div className="lg:col-span-4 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="text-base font-extrabold tracking-tight flex items-center gap-2">
+                  <Trophy size={18} className="text-amber-500" />
+                  Campus Scholar Leaderboard
+                </h3>
+                <p className="text-xs text-muted-foreground">Live multi-user XP &amp; study streak rankings</p>
+              </div>
+              <button
+                onClick={() => setActiveTab('Collab Study')}
+                className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              >
+                Study Together
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {leaderboard.map((peer, idx) => (
+                <div
+                  key={peer.id}
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-background/70 border border-border/70"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-xs font-mono font-bold text-muted-foreground w-4 tabular-nums">
+                      0{idx + 1}
+                    </span>
+                    <img
+                      src={peer.avatar}
+                      alt={peer.name}
+                      referrerPolicy="no-referrer"
+                      className="w-8 h-8 rounded-lg object-cover border border-border shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{peer.name}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {peer.plan} · {peer.streak}d streak
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-xs font-mono font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      {peer.xp.toLocaleString()} XP
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
+            <span className="text-muted-foreground">Complete tasks (+100 XP) &amp; focus sessions</span>
+            <span className="font-mono font-bold tabular-nums">{userProfile?.xp || 250} XP</span>
+          </div>
+        </div>
+        )}
+      </div>
+      )}
+
+      {/* OVERVIEW: Upcoming Deadlines, Client Follow-Ups & Exam Radar (Student, Business & Company) */}
+      {dashboardSection === 'overview' && (workspaceMode === 'student' || workspaceMode === 'business' || workspaceMode === 'company') && (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="lg:col-span-12 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-border">
               <div>
                 <h3 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
                   <CalendarClock className="text-amber-500" size={20} />
-                  {workspaceMode === 'business'
-                    ? 'Deal & Billing Radar'
-                    : workspaceMode === 'student'
-                    ? 'Exam & Deadline Radar'
-                    : 'Operations & Exam Radar'}
+                  {workspaceMode === 'student'
+                    ? 'Exam & Assignment Radar'
+                    : workspaceMode === 'company'
+                    ? 'Enterprise Accounts & Billing Radar'
+                    : 'Client Deal & Billing Radar'}
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   1-click auto-generate structured 3-step action plans with subtasks
                 </p>
               </div>
               <button
-                onClick={() => setActiveTab(workspaceMode === 'business' ? 'Clients & CRM' : 'Exam Tracker')}
+                onClick={() => setActiveTab(workspaceMode === 'student' ? 'Exam Tracker' : 'Clients & CRM')}
                 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
               >
-                {workspaceMode === 'business' ? 'CRM Pipeline →' : 'All Deadlines →'}
+                {workspaceMode === 'student' ? 'All Deadlines →' : 'CRM Pipeline →'}
               </button>
             </div>
 
@@ -1461,42 +1492,50 @@ const Dashboard = ({
               ) : (
                 <div className="py-10 text-center text-muted-foreground">
                   <CalendarClock size={32} className="mx-auto opacity-20 mb-2" />
-                  <p className="text-xs font-semibold">No upcoming exam or assignment deadlines!</p>
+                  <p className="text-xs font-semibold">
+                    {workspaceMode === 'student'
+                      ? 'No upcoming exam or assignment deadlines!'
+                      : 'No overdue invoices or pending client follow-ups!'}
+                  </p>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Daily focus target:</span>
-            <div className="flex items-center gap-1.5">
-              {[45, 60, 90, 120].map((goal) => (
-                <button
-                  key={goal}
-                  type="button"
-                  onClick={() => setDailyFocusGoalMins(goal)}
-                  className={cn(
-                    'px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border transition-colors',
-                    dailyFocusGoalMins === goal
-                      ? 'bg-amber-500/15 border-amber-500/50 text-amber-500'
-                      : 'bg-background border-border text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {goal}m
-                </button>
-              ))}
+          {workspaceMode === 'student' && (
+            <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Daily focus target:</span>
+              <div className="flex items-center gap-1.5">
+                {[45, 60, 90, 120].map((goal) => (
+                  <button
+                    key={goal}
+                    type="button"
+                    onClick={() => setDailyFocusGoalMins(goal)}
+                    className={cn(
+                      'px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border transition-colors',
+                      dailyFocusGoalMins === goal
+                        ? 'bg-amber-500/15 border-amber-500/50 text-amber-500'
+                        : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {goal}m
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
+      )}
 
-      {/* New AI Academic Power-Tools Quick Launch Strip */}
+      {/* OVERVIEW (Student Only): AI Academic Power-Tools Quick Launch Strip */}
+      {dashboardSection === 'overview' && workspaceMode === 'student' && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
             title: 'AI Exam & Quiz Simulator',
             desc: 'Generate 5-question practice exams on any subject with instant grading',
-            badge: 'New · Gemini AI',
+            badge: 'Gemini AI',
             color: 'text-amber-500 border-amber-500/30 bg-amber-500/10',
             onClick: () => setActiveTab('Academic Tools')
           },
@@ -1542,8 +1581,10 @@ const Dashboard = ({
           </div>
         ))}
       </div>
+      )}
 
-      {/* Row 2: Interactive Tasks Queue & Today's Schedule */}
+      {/* TASKS & SCHEDULE TAB (and Overview for Industrial/Business/Company so key work is immediately visible) */}
+      {(dashboardSection === 'tasks' || (dashboardSection === 'overview' && workspaceMode === 'industrial')) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Interactive Task Queue (7 cols) */}
         <div className="lg:col-span-7 bg-card border border-border rounded-2xl p-6 flex flex-col h-[460px]">
@@ -1605,10 +1646,10 @@ const Dashboard = ({
 
                 const priorityBorder =
                   task.priority === 'High'
-                    ? 'border-l-4 border-l-rose-500 border-rose-500/25 hover:border-rose-500/50 bg-rose-500/[0.02]'
+                    ? 'border-rose-500/30 hover:border-rose-500/50 bg-rose-500/[0.02]'
                     : task.priority === 'Medium'
-                    ? 'border-l-4 border-l-amber-500 border-amber-500/25 hover:border-amber-500/50 bg-amber-500/[0.02]'
-                    : 'border-l-4 border-l-emerald-500 border-emerald-500/25 hover:border-emerald-500/50 bg-emerald-500/[0.02]';
+                    ? 'border-amber-500/30 hover:border-amber-500/50 bg-amber-500/[0.02]'
+                    : 'border-border hover:border-emerald-500/40';
 
                 const priorityBadge =
                   task.priority === 'High'
@@ -1830,17 +1871,29 @@ const Dashboard = ({
           <div className="flex items-center justify-between mb-4 pb-3 border-b border-border shrink-0">
             <div>
               <h3 className="text-lg font-extrabold tracking-tight flex items-center gap-2">
-                <GraduationCap className="text-indigo-500" size={20} />
+                {workspaceMode === 'student' ? (
+                  <GraduationCap className="text-indigo-500" size={20} />
+                ) : (
+                  <CalendarClock className="text-indigo-500" size={20} />
+                )}
                 {workspaceMode === 'business'
-                  ? "Today's Operations Schedule"
-                  : workspaceMode === 'student'
-                  ? "Today's Academic Timeline"
-                  : "Today's Unified Timeline"}
+                  ? "Today's Business Schedule"
+                  : workspaceMode === 'company'
+                  ? "Today's Executive Schedule"
+                  : workspaceMode === 'industrial'
+                  ? "Today's Plant Shift Schedule"
+                  : workspaceMode === 'personal'
+                  ? "Today's Daily Schedule"
+                  : "Today's Academic Timeline"}
               </h3>
               <p className="text-xs text-muted-foreground">
-                {workspaceMode === 'business'
-                  ? 'Scheduled client calls, sprints & operational blocks'
-                  : 'Scheduled lectures, meetings, labs & deep-work blocks'}
+                {workspaceMode === 'business' || workspaceMode === 'company'
+                  ? 'Scheduled client calls, sprints & department reviews'
+                  : workspaceMode === 'industrial'
+                  ? 'Planned shop-floor shifts, maintenance & QA checks'
+                  : workspaceMode === 'personal'
+                  ? 'Personal appointments, errands & focus blocks'
+                  : 'Scheduled lectures, labs & study blocks'}
               </p>
             </div>
             <Button
@@ -1849,7 +1902,7 @@ const Dashboard = ({
               className="rounded-xl font-bold text-xs h-9"
               onClick={() => setActiveTab('Academic Planner')}
             >
-              Timetable <ChevronRight size={14} className="ml-1" />
+              {workspaceMode === 'student' ? 'Timetable' : 'Planner'} <ChevronRight size={14} className="ml-1" />
             </Button>
           </div>
 
@@ -1888,16 +1941,26 @@ const Dashboard = ({
           </div>
         </div>
       </div>
+      )}
 
-      {/* Row 3: Daily Habit Consistency + Brain Dump to AI Tasks + Quick Expense Tracker */}
+      {/* NOTES & FINANCE TAB (plus Habits on Overview for Personal mode) */}
+      {(dashboardSection === 'notes' || (dashboardSection === 'overview' && workspaceMode === 'personal')) && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Daily Habits (5 cols) */}
-        <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+        {/* Daily Habits (Student & Personal Only) */}
+        {(workspaceMode === 'student' || workspaceMode === 'personal') && (
+        <div className={cn(
+          dashboardSection === 'overview' && workspaceMode === 'personal' ? 'lg:col-span-12' : 'lg:col-span-5',
+          'bg-card border border-border rounded-2xl p-6 flex flex-col justify-between'
+        )}>
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-base font-extrabold tracking-tight">Daily Habit Consistency</h3>
-                <p className="text-xs text-muted-foreground">Increment today's health & study rituals</p>
+                <p className="text-xs text-muted-foreground">
+                  {workspaceMode === 'student'
+                    ? "Increment today's health & study rituals"
+                    : "Track your daily personal routines & streaks"}
+                </p>
               </div>
               <button
                 onClick={() => setActiveTab('Habit Tracker')}
@@ -1914,14 +1977,19 @@ const Dashboard = ({
             </div>
           </div>
         </div>
+        )}
 
-        {/* Rapid Brain Dump & AI Task Extractor (4 cols) */}
-        <div className="lg:col-span-4 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+        {/* Rapid Brain Dump & AI Task Extractor */}
+        {dashboardSection === 'notes' && (
+        <div className={cn(
+          workspaceMode === 'student' || workspaceMode === 'personal' ? 'lg:col-span-4' : 'lg:col-span-7',
+          'bg-card border border-border rounded-2xl p-6 flex flex-col justify-between'
+        )}>
           <div>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <h3 className="text-base font-extrabold tracking-tight">Quick Brain Dump</h3>
-                <p className="text-xs text-muted-foreground">Capture raw thoughts & convert them into tasks</p>
+                <h3 className="text-base font-extrabold tracking-tight">Quick Notes &amp; Action Capture</h3>
+                <p className="text-xs text-muted-foreground">Capture raw thoughts &amp; convert them into tasks</p>
               </div>
               <Button
                 variant="outline"
@@ -1947,7 +2015,13 @@ const Dashboard = ({
               <Input
                 value={brainDumpInput}
                 onChange={(e) => setBrainDumpInput(e.target.value)}
-                placeholder="Jot down a quick assignment or idea..."
+                placeholder={
+                  workspaceMode === 'student'
+                    ? 'Jot down an assignment or study reminder...'
+                    : workspaceMode === 'industrial'
+                    ? 'Log a shift note, part request, or machine check...'
+                    : 'Jot down a meeting note or follow-up...'
+                }
                 className="h-9 text-xs"
               />
               <Button type="submit" size="sm" className="h-9 px-3 text-xs font-bold shrink-0">
@@ -1973,20 +2047,31 @@ const Dashboard = ({
                 ))
               ) : (
                 <p className="text-xs text-muted-foreground py-6 text-center">
-                  No brain dumps yet. Type any raw thought above!
+                  No quick notes yet. Type any raw thought above!
                 </p>
               )}
             </div>
           </div>
         </div>
+        )}
 
-        {/* Student Wallet & Quick Expense Pulse (3 cols) */}
-        <div className="lg:col-span-3 bg-card border border-border rounded-2xl p-6 flex flex-col justify-between">
+        {/* Wallet / Finance & Cashflow Pulse */}
+        {dashboardSection === 'notes' && (
+        <div className={cn(
+          workspaceMode === 'student' || workspaceMode === 'personal' ? 'lg:col-span-3' : 'lg:col-span-5',
+          'bg-card border border-border rounded-2xl p-6 flex flex-col justify-between'
+        )}>
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-extrabold tracking-tight flex items-center gap-2">
                 <Wallet size={18} className="text-emerald-500" />
-                {workspaceMode === 'student' ? 'Student Wallet' : 'Finance & Cashflow'}
+                {workspaceMode === 'student'
+                  ? 'Student Wallet'
+                  : workspaceMode === 'personal'
+                  ? 'Personal Wallet'
+                  : workspaceMode === 'industrial'
+                  ? 'Plant Cost Ledger'
+                  : 'Finance & Cashflow'}
               </h3>
               <button
                 onClick={() => setActiveTab('Finance')}
@@ -2034,7 +2119,9 @@ const Dashboard = ({
             </form>
           </div>
         </div>
+        )}
       </div>
+      )}
 
       <PlanMyDayModal
         isOpen={isPlanMyDayModalOpen}
@@ -2046,177 +2133,6 @@ const Dashboard = ({
           setIsPlanMyDayModalOpen(false);
         }}
       />
-
-      {/* Floating Quick Note Action & Scratchpad Popover */}
-      <div className="fixed bottom-6 right-24 z-50 flex flex-col items-end">
-        <AnimatePresence>
-          {isQuickNoteOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 16, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.94 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className="mb-3 w-[340px] sm:w-[370px] rounded-2xl bg-card/95 backdrop-blur-xl border-2 border-amber-500/30 shadow-2xl overflow-hidden"
-            >
-              {/* Scratchpad Header */}
-              <div className="px-4 py-3 bg-amber-500/10 border-b border-border/60 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-sm">
-                    <StickyNote size={15} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-extrabold tracking-tight">Quick Note Scratchpad</h4>
-                    <p className="text-[10px] text-muted-foreground">Auto-saves draft · Syncs to Lecture Notes</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={toggleQuickNoteVoice}
-                    className={cn(
-                      'p-1.5 rounded-lg transition-colors',
-                      isDictatingQuickNote
-                        ? 'bg-rose-500/20 text-rose-500 animate-pulse'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                    )}
-                    title="Dictate Quick Note by voice"
-                  >
-                    {isDictatingQuickNote ? <MicOff size={14} /> : <Mic size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsQuickNoteOpen(false)}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                    title="Minimize Quick Note"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Scratchpad Body */}
-              <div className="p-4 space-y-3">
-                <Input
-                  value={quickNoteTitle}
-                  onChange={(e) => setQuickNoteTitle(e.target.value)}
-                  placeholder="Optional title (or auto-named from thought)..."
-                  className="h-8 text-xs font-semibold bg-background/60"
-                />
-
-                <textarea
-                  value={quickNoteDraft}
-                  onChange={(e) => setQuickNoteDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                      e.preventDefault();
-                      handleSaveQuickNote(false);
-                    }
-                  }}
-                  placeholder="Jot down a fleeting lecture insight, formula, reminder, or idea... (Ctrl/Cmd + Enter to save)"
-                  className="w-full h-28 p-3 rounded-xl bg-background/70 border border-border/70 focus:border-amber-500/50 outline-none resize-none text-xs leading-relaxed"
-                  autoFocus
-                />
-
-                {/* Quick Tag Selector */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
-                  {['QuickThought', 'Lecture', 'Formula', 'ExamTip', 'Idea'].map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => setQuickNoteTag(tag)}
-                      className={cn(
-                        'text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-all whitespace-nowrap',
-                        quickNoteTag === tag
-                          ? 'bg-amber-500/15 border-amber-500/50 text-amber-500'
-                          : 'bg-muted/40 border-border/50 text-muted-foreground hover:text-foreground'
-                      )}
-                    >
-                      #{tag}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex items-center gap-2 pt-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleSaveQuickNote(true)}
-                    disabled={!quickNoteDraft.trim()}
-                    className="h-9 rounded-xl text-xs font-bold flex-1"
-                  >
-                    <ListTodo size={13} className="mr-1.5 text-emerald-500" />
-                    As Task
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => handleSaveQuickNote(false)}
-                    disabled={!quickNoteDraft.trim()}
-                    className="h-9 rounded-xl text-xs font-bold flex-1 bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
-                  >
-                    <Check size={13} className="mr-1.5" />
-                    Save Note
-                  </Button>
-                </div>
-
-                {/* Recent Fleeting Notes Strip */}
-                {(notes.length > 0 || brainDumps.length > 0) && (
-                  <div className="pt-2.5 border-t border-border/60 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                        Recent Quick Captures
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('Lecture Notes')}
-                        className="text-[10px] font-bold text-amber-500 hover:underline"
-                      >
-                        Open All Notes →
-                      </button>
-                    </div>
-                    <div className="space-y-1 max-h-24 overflow-y-auto pr-1 custom-scrollbar">
-                      {notes.slice(0, 2).map((n) => (
-                        <div
-                          key={n.id}
-                          onClick={() => setActiveTab('Lecture Notes')}
-                          className="p-2 rounded-lg bg-muted/40 hover:bg-muted/70 border border-border/40 cursor-pointer transition-colors flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-bold truncate">{n.title}</p>
-                            <p className="text-[10px] text-muted-foreground truncate">{n.content}</p>
-                          </div>
-                          <ArrowUpRight size={12} className="text-muted-foreground shrink-0" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Floating Trigger Button */}
-        <motion.button
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.96 }}
-          onClick={() => setIsQuickNoteOpen((prev) => !prev)}
-          className={cn(
-            'h-12 px-4 rounded-full shadow-xl flex items-center gap-2 font-extrabold text-xs transition-all border',
-            isQuickNoteOpen
-              ? 'bg-amber-500 text-white border-amber-400 shadow-amber-500/25'
-              : 'bg-card/95 backdrop-blur-md text-foreground border-amber-500/40 hover:border-amber-500 shadow-black/20'
-          )}
-        >
-          <StickyNote size={16} className={isQuickNoteOpen ? 'text-white' : 'text-amber-500'} />
-          <span>Quick Note</span>
-          {quickNoteDraft.trim().length > 0 && !isQuickNoteOpen && (
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" title="Unsaved draft" />
-          )}
-        </motion.button>
-      </div>
     </div>
   );
 };

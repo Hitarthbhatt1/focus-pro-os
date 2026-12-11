@@ -26,6 +26,7 @@ import {
   ListTodo, 
   Settings as SettingsIcon,
   ChevronRight,
+  ChevronsUpDown,
   Search,
   Bell,
   CloudSun,
@@ -86,7 +87,6 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ErrorBoundary } from 'react-error-boundary';
-const QuickAddButton = React.lazy(() => import('./components/QuickAddButton').then(m => ({ default: m.QuickAddButton })));
 import { Task, Project, Habit, FocusItem, TaskStatus, TaskPriority, Subject, Chapter, Assignment, Exam, BrainDump, Grade, GradeItem, CalendarEvent, TimetableEntry, ClassCheckIn, FlashcardDeck, Note, ScheduleItem, SubmissionStatus, HabitLog, Transaction, Budget, InternalMail, StudySession, PlacementApplication, ApplicationStatus, WorkspaceMode, ClientDeal, BusinessInvoice, InventoryItem, TeamMember, OperationSOP, ClientPortalMessage, IndustrialWorkOrder, PlantMachineAsset, QualityInspectionLog } from './types';
 import { INITIAL_TASKS, INITIAL_HABITS, INITIAL_FOCUS, INITIAL_SUBJECTS, INITIAL_ASSIGNMENTS, INITIAL_EXAMS, INITIAL_TIMETABLE, INITIAL_DECKS, INITIAL_NOTES, INITIAL_SCHEDULE, INITIAL_HABIT_LOGS, INITIAL_TRANSACTIONS, INITIAL_MAIL, INITIAL_STUDY_SESSIONS, INITIAL_APPLICATIONS, INITIAL_CLIENTS, INITIAL_INVOICES, INITIAL_INVENTORY, INITIAL_TEAM, INITIAL_SOPS, INITIAL_PROJECTS, INITIAL_CLIENT_MESSAGES, INITIAL_WORK_ORDERS, INITIAL_MACHINES, INITIAL_QA_LOGS } from './constants';
 
@@ -155,6 +155,7 @@ const BusinessOperationsHub = React.lazy(() => import('./components/BusinessOper
 const EnterpriseERPSuite = React.lazy(() => import('./components/EnterpriseERPSuite').then(m => ({ default: m.EnterpriseERPSuite })));
 const OneBusinessOSBlueprint = React.lazy(() => import('./components/OneBusinessOSBlueprint').then(m => ({ default: m.OneBusinessOSBlueprint })));
 const ClientPortalView = React.lazy(() => import('./components/ClientPortalView').then(m => ({ default: m.ClientPortalView })));
+const WorkspaceHub = React.lazy(() => import('./components/WorkspaceHub').then(m => ({ default: m.WorkspaceHub })));
 import { LocalEngineResponse } from './services/LocalAIEngine';
 
 import { ProblemDetectionService } from './services/ProblemDetectionService';
@@ -247,9 +248,9 @@ const ACCENT_THEMES: Record<string, { bg: string, text: string, softBg: string, 
     focus: 'focus:border-fuchsia-500/50'
   },
   zinc: {
-    bg: 'bg-background0',
+    bg: 'bg-zinc-600',
     text: 'text-foreground',
-    softBg: 'bg-background0/10',
+    softBg: 'bg-zinc-600/10',
     shadow: 'shadow-[0_0_20px_rgba(113,113,122,0.2)]',
     border: 'border-zinc-500/30',
     focus: 'focus:border-zinc-500/50'
@@ -398,7 +399,52 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
   const [mails, setMails] = useLocalStorage<InternalMail[]>('mails', INITIAL_MAIL);
   const [studySessions, setStudySessions] = useLocalStorage<StudySession[]>('study_sessions', INITIAL_STUDY_SESSIONS);
   const [applications, setApplications] = useLocalStorage<PlacementApplication[]>('applications', INITIAL_APPLICATIONS);
-  const [workspaceMode, setWorkspaceMode] = useLocalStorage<WorkspaceMode>('management_workspace_mode', 'all');
+  const validWorkspaceModes: WorkspaceMode[] = ['student', 'business', 'company', 'industrial', 'personal'];
+  const initialLoginWorkspace: WorkspaceMode = validWorkspaceModes.includes(currentUser?.workspaceMode as WorkspaceMode)
+    ? (currentUser.workspaceMode as WorkspaceMode)
+    : currentUser?.role === 'student'
+    ? 'student'
+    : 'business';
+
+  const [workspaceMode, setWorkspaceMode] = useLocalStorage<WorkspaceMode>(
+    'management_workspace_mode',
+    initialLoginWorkspace
+  );
+
+  // When a person signs in with a selected role, automatically organize the app for that person
+  useEffect(() => {
+    const loginMode = currentUser?.workspaceMode as WorkspaceMode | undefined;
+    if (loginMode && validWorkspaceModes.includes(loginMode)) {
+      setWorkspaceMode(loginMode);
+      setActiveTab('Dashboard');
+    }
+  }, [currentUser?.id, currentUser?.workspaceMode]);
+
+  const activeWorkspace: WorkspaceMode = validWorkspaceModes.includes(workspaceMode as WorkspaceMode)
+    ? workspaceMode
+    : initialLoginWorkspace;
+
+  const workspaceLabels: Record<WorkspaceMode, string> = {
+    student: 'Student · Student OS',
+    business: 'Business Owner · Business OS',
+    company: 'Company Leader · ERP',
+    industrial: 'Plant Manager · MES',
+    personal: 'Individual · Personal Life'
+  };
+
+  useEffect(() => {
+    if (!validWorkspaceModes.includes(workspaceMode as WorkspaceMode)) {
+      setWorkspaceMode(currentUser?.role === 'student' ? 'student' : 'business');
+    }
+  }, [workspaceMode, currentUser?.role]);
+
+  const handleSwitchWorkspace = (mode: WorkspaceMode, targetTab = 'Dashboard') => {
+    setWorkspaceMode(mode);
+    setActiveTab(targetTab);
+    setIsSidebarOpen(false);
+    toast.success(`Switched to ${workspaceLabels[mode]}`);
+  };
+
   const [workOrders, setWorkOrders] = useLocalStorage<IndustrialWorkOrder[]>('ind_work_orders', INITIAL_WORK_ORDERS);
   const [machines, setMachines] = useLocalStorage<PlantMachineAsset[]>('ind_machines', INITIAL_MACHINES);
   const [qaLogs, setQaLogs] = useLocalStorage<QualityInspectionLog[]>('ind_qa_logs', INITIAL_QA_LOGS);
@@ -1387,20 +1433,66 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
     const urgentTasks = (tasks || []).filter(t => t.priority === 'High' && t.status !== 'Completed').length;
     const morningHabits = (habits || []).filter(h => h.current < h.goal).length;
 
+    if (activeWorkspace === 'business') {
+      const overdueCount = (invoices || []).filter(i => i.status === 'Overdue').length;
+      const lowStock = (inventory || []).filter(i => i.quantity <= i.minStock).length;
+      if (overdueCount > 0) {
+        return { title: "Billing Follow-Up", text: `${overdueCount} overdue invoice${overdueCount > 1 ? 's need' : ' needs'} a payment reminder today.`, icon: <Receipt className="text-amber-500" size={16} /> };
+      }
+      if (lowStock > 0) {
+        return { title: "Restock Alert", text: `${lowStock} inventory SKU${lowStock > 1 ? 's are' : ' is'} below minimum stock level.`, icon: <Package className="text-amber-500" size={16} /> };
+      }
+      return { title: "Pipeline Momentum", text: `Review active client deals and clear ${pendingTasks} open operations task${pendingTasks === 1 ? '' : 's'}.`, icon: <Briefcase className="text-blue-500" size={16} /> };
+    }
+
+    if (activeWorkspace === 'company') {
+      return {
+        title: "Executive Focus",
+        text: urgentTasks > 0
+          ? `${urgentTasks} high-priority action item${urgentTasks > 1 ? 's' : ''} ready across company departments.`
+          : "Check pending ERP approvals, HR payroll status, and quarterly sales reports.",
+        icon: <Building2 className="text-indigo-500" size={16} />
+      };
+    }
+
+    if (activeWorkspace === 'industrial') {
+      const maintAlerts = (machines || []).filter(m => m.status === 'Maintenance' || m.status === 'Fault').length;
+      const activeBatches = (workOrders || []).filter(w => w.status === 'In Production').length;
+      if (maintAlerts > 0) {
+        return { title: "Shop-Floor Alert", text: `${maintAlerts} machine${maintAlerts > 1 ? 's require' : ' requires'} maintenance attention on the plant floor.`, icon: <AlertTriangle className="text-amber-500" size={16} /> };
+      }
+      return { title: "Production Shift", text: `${activeBatches} active MES work order${activeBatches === 1 ? '' : 's'} running — verify ISO batch quality checks.`, icon: <Factory className="text-amber-500" size={16} /> };
+    }
+
+    if (activeWorkspace === 'personal') {
+      if (morningHabits > 0 && hour < 14) {
+        return { title: "Daily Rituals", text: `Keep your streak alive — ${morningHabits} daily habit${morningHabits === 1 ? '' : 's'} left today.`, icon: <Sun className="text-orange-500" size={16} /> };
+      }
+      return {
+        title: hour >= 18 ? "Evening Wind-Down" : "Personal Clarity",
+        text: pendingTasks > 0
+          ? `${pendingTasks} personal task${pendingTasks === 1 ? '' : 's'} open. Knock out one quick win now.`
+          : "All caught up — take time for reflection or a calm session in Zen Center.",
+        icon: <Leaf className="text-emerald-500" size={16} />
+      };
+    }
+
+    // Student workspace suggestions
+    const dueAssignments = (assignments || []).filter(a => a.status !== 'Done').length;
     if (hour >= 5 && hour < 11) {
-      if (morningHabits > 0) return { title: "Morning Routine", text: `Start your day by checking off your ${morningHabits} pending habits.`, icon: <Sun className="text-orange-500" size={16} /> };
-      return { title: "Early Bird Focus", text: "Your brain is freshest now. Tackle your most difficult subject first.", icon: <Brain className="text-primary" size={16} /> };
+      if (dueAssignments > 0) return { title: "Morning Study Block", text: `Your focus is sharpest now — tackle one of your ${dueAssignments} pending assignments.`, icon: <Brain className="text-primary" size={16} /> };
+      return { title: "Early Bird Focus", text: "Review your flashcards and plan your top 3 study wins for today.", icon: <Sun className="text-orange-500" size={16} /> };
     }
     if (hour >= 11 && hour < 17) {
-      if (urgentTasks > 0) return { title: "High Priority Alert", text: `You have ${urgentTasks} high-priority tasks. Finish them before the evening dip.`, icon: <AlertTriangle className="text-red-500" size={16} /> };
-      return { title: "Afternoon Momentum", text: "Take a 5-minute movement break to sustain your focus for the next session.", icon: <Timer className="text-blue-500" size={16} /> };
+      if (urgentTasks > 0) return { title: "High Priority Study", text: `You have ${urgentTasks} high-priority study task${urgentTasks === 1 ? '' : 's'} to finish before evening.`, icon: <AlertTriangle className="text-red-500" size={16} /> };
+      return { title: "Afternoon Momentum", text: "Run a 25-minute Pomodoro block and lock in your lecture notes.", icon: <Timer className="text-blue-500" size={16} /> };
     }
     if (hour >= 17 && hour < 22) {
-      if (pendingTasks > 3) return { title: "Evening Push", text: `Still ${pendingTasks} tasks left. Pick the easiest two to clear your head.`, icon: <Moon className="text-indigo-400" size={16} /> };
-      return { title: "Daily Review", text: "Review your notes from today to lock in that long-term memory.", icon: <BookOpen className="text-emerald-500" size={16} /> };
+      if (pendingTasks > 3) return { title: "Evening Review", text: `${pendingTasks} tasks remaining — pick the easiest two to finish strong.`, icon: <Moon className="text-indigo-400" size={16} /> };
+      return { title: "Memory Lock-In", text: "Spend 10 minutes reviewing today's lecture notes and flashcards.", icon: <BookOpen className="text-emerald-500" size={16} /> };
     }
-    return { title: "Night Recovery", text: "Power down. Sleeping well is the most productive thing you can do now.", icon: <Moon className="text-slate-400" size={16} /> };
-  }, [tasks, habits]);
+    return { title: "Night Recovery", text: "Rest well — good sleep consolidates everything you studied today.", icon: <Moon className="text-slate-400" size={16} /> };
+  }, [activeWorkspace, tasks, habits, assignments, invoices, inventory, machines, workOrders]);
 
   const audioRef = React.useRef<HTMLAudioElement>(null);
 
@@ -1620,248 +1712,372 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
           }
   }, [appSettings.pomodoroWork, appSettings.pomodoroBreak]);
 
+  const activeWorkspaceMeta = {
+    student: { person: 'Student', label: 'Student OS', sub: 'Courses, exams & focus', icon: GraduationCap, badge: 'bg-emerald-600' },
+    business: { person: 'Business Owner', label: 'Business OS', sub: 'Clients, billing & stock', icon: Briefcase, badge: 'bg-blue-600' },
+    company: { person: 'Company Leader', label: 'Company & ERP', sub: '12-module enterprise ERP', icon: Building2, badge: 'bg-indigo-600' },
+    industrial: { person: 'Plant Manager', label: 'Industrial Plant', sub: 'MES, OEE & quality', icon: Factory, badge: 'bg-amber-600' },
+    personal: { person: 'Individual', label: 'Personal Life', sub: 'Habits, notes & wallet', icon: User, badge: 'bg-violet-600' },
+  }[activeWorkspace];
+
+  const ActiveWsIcon = activeWorkspaceMeta.icon;
+
   const SidebarContent = () => (
-    <div className="flex flex-col h-full py-6 bg-background/80 backdrop-blur-3xl shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
-    
-      <div className="flex items-center gap-3 px-6 mb-8">
-        <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-lg", ACCENT_THEMES[appSettings.accentColor]?.bg || 'bg-emerald-500')}>
-          <Target size={20} strokeWidth={2.5} />
-        </div>
-        <h1 className="text-2xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-foreground to-foreground/70">Focus</h1>
+    <div className="flex flex-col h-full py-4 bg-background/90 backdrop-blur-xl">
+      {/* Compact Brand Row + Command Palette Trigger */}
+      <div className="flex items-center justify-between px-4 mb-3">
+        <button
+          type="button"
+          onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }}
+          className="flex items-center gap-2.5 group"
+        >
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center text-white shadow-sm", ACCENT_THEMES[appSettings.accentColor]?.bg || 'bg-emerald-600')}>
+            <Target size={17} strokeWidth={2.5} />
+          </div>
+          <div className="text-left">
+            <h1 className="text-base font-extrabold tracking-tight leading-none">ONE Focus</h1>
+            <span className="text-[10px] font-medium text-muted-foreground">Organized by Person</span>
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsCommandPaletteOpen(true)}
+          title="Quick Search & Commands (⌘K)"
+          className="h-8 px-2 rounded-lg border border-border/70 bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5 text-[11px] font-medium"
+        >
+          <Search size={13} />
+          <kbd className="font-mono text-[10px]">⌘K</kbd>
+        </button>
       </div>
 
-      <Popover>
-        <PopoverTrigger className="w-full text-left bg-transparent border-0 p-0 cursor-default">
-          <div className="mx-4 mb-8 p-3 flex-shrink-0 justify-start rounded-2xl bg-muted/40 border border-border/50 hover:border-primary/50 hover:bg-muted/80 transition-all cursor-pointer group shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className={cn("w-10 h-10 rounded-xl overflow-hidden border border-border group-hover:border-primary/50 transition-colors flex items-center justify-center text-white", ACCENT_THEMES[focusProfiles.find(p => p.id === activeProfileId)?.color || 'green']?.bg)}>
-                {focusProfiles.find(p => p.id === activeProfileId)?.photo ? (
-                  <img src={focusProfiles.find(p => p.id === activeProfileId)?.photo} className="w-full h-full object-cover" />
-                ) : (
-                  focusProfiles.find(p => p.id === activeProfileId)?.icon === 'User' ? <User size={20} /> : <GraduationCap size={20} />
-                )}
+      {/* Single Unified Person / Role Switcher */}
+      <div className="px-3 mb-3">
+        <Popover>
+          <PopoverTrigger className="w-full text-left bg-transparent border-0 p-0 cursor-pointer">
+            <div className="w-full p-2.5 rounded-xl bg-muted/40 border border-border/70 hover:border-primary/40 hover:bg-muted/70 transition-all flex items-center gap-2.5">
+              <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0", activeWorkspaceMeta.badge)}>
+                <ActiveWsIcon size={16} />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1">
-                  <p className="text-sm font-bold truncate group-hover:text-primary transition-colors">{focusProfiles.find(p => p.id === activeProfileId)?.name || 'Main Profile'}</p>
-                </div>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest truncate">Switch Profile</p>
+                <p className="text-xs font-bold truncate leading-tight">{activeWorkspaceMeta.person}</p>
+                <p className="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">{activeWorkspaceMeta.label} · {activeWorkspaceMeta.sub}</p>
               </div>
+              <ChevronsUpDown size={14} className="text-muted-foreground shrink-0" />
             </div>
-          </div>
-        </PopoverTrigger>
-        <PopoverContent className="w-64 p-2 rounded-2xl border-border/50 ml-4 shadow-xl">
-          <div className="space-y-1">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground p-2">Profiles</p>
-            {focusProfiles.map(profile => (
-              <div 
-                key={profile.id}
-                onClick={() => {
-                  if (activeProfileId !== profile.id) {
-                    setActiveProfileId(profile.id);
-                    window.location.reload();
-                  } else {
-                    setIsProfileModalOpen(true);
-                  }
-                }}
-                className={cn(
-                  "flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-all",
-                  activeProfileId === profile.id ? "bg-accent" : "hover:bg-muted"
-                )}
-              >
-                <div className={cn("w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center text-white", ACCENT_THEMES[profile.color || 'green']?.bg || 'bg-emerald-500')}>
-                  {profile.photo ? (
-                    <img src={profile.photo} className="w-full h-full object-cover" />
-                  ) : (
-                    profile.icon === 'User' ? <User size={16} /> : <GraduationCap size={16} />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold truncate">{profile.name}</p>
-                </div>
-                {profile.id !== 'default' && (
-                   <div 
-                     onClick={(e) => {
-                       e.stopPropagation();
-                       if (window.confirm(`Are you sure you want to completely delete "${profile.name}" and all its data? This is permanent.`)) {
-                         setFocusProfiles(prev => prev.filter(p => p.id !== profile.id));
-                         if (activeProfileId === profile.id) {
-                            setActiveProfileId('default');
-                            window.location.reload();
-                         }
-                       }
-                     }}
-                     className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground hover:bg-destructive/20 hover:text-destructive transition-colors shrink-0"
-                   >
-                     <Trash2 size={12} />
-                   </div>
-                )}
-                {activeProfileId === profile.id && <CheckCircle2 size={16} className="text-primary shrink-0" />}
-              </div>
-            ))}
-            <div className="pt-2 mt-2 border-t border-border/50">
-               <div 
-                 onClick={() => {
-                   const newId = 'profile_' + Date.now();
-                   setFocusProfiles(prev => [...prev, { id: newId, name: 'New Workspace', icon: 'GraduationCap', color: 'blue' }]);
-                   setActiveProfileId(newId);
-                   window.location.reload();
-                 }}
-                 className="flex items-center gap-3 p-2 rounded-xl cursor-pointer hover:bg-muted text-muted-foreground hover:text-foreground transition-all"
-               >
-                 <div className="w-8 h-8 rounded-lg flex items-center justify-center border-2 border-dashed border-muted-foreground/50">
-                    <Plus size={16} />
-                 </div>
-                 <p className="text-sm font-bold flex-1">Create Profile</p>
-               </div>
-            </div>
-          </div>
-        </PopoverContent>
-      </Popover>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 p-2 rounded-xl border-border/70 ml-3 shadow-xl">
+            <div className="space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-2 pt-1 pb-1">Who are you? (Switch Role)</p>
+              {(
+                [
+                  { id: 'student', person: 'Student', sub: 'Courses, exams & study', icon: GraduationCap, badge: 'bg-emerald-600' },
+                  { id: 'business', person: 'Business Owner', sub: 'Clients, invoices & stock', icon: Briefcase, badge: 'bg-blue-600' },
+                  { id: 'company', person: 'Company Leader', sub: '12-module ERP & RBAC', icon: Building2, badge: 'bg-indigo-600' },
+                  { id: 'industrial', person: 'Plant Manager', sub: 'Shop floor MES & OEE', icon: Factory, badge: 'bg-amber-600' },
+                  { id: 'personal', person: 'Individual', sub: 'Habits, notes & finance', icon: User, badge: 'bg-violet-600' },
+                ] as const
+              ).map((m) => {
+                const Icon = m.icon;
+                const isSelected = activeWorkspace === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleSwitchWorkspace(m.id, 'Dashboard')}
+                    className={cn(
+                      "w-full flex items-center gap-2.5 p-2 rounded-lg text-left transition-colors",
+                      isSelected ? "bg-accent text-foreground" : "hover:bg-muted text-foreground/90"
+                    )}
+                  >
+                    <div className={cn("w-7 h-7 rounded-md flex items-center justify-center text-white shrink-0", m.badge)}>
+                      <Icon size={14} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold truncate leading-tight">{m.person}</p>
+                      <p className="text-[10px] text-muted-foreground truncate leading-tight mt-0.5">{m.sub}</p>
+                    </div>
+                    {isSelected && <CheckCircle2 size={14} className="text-primary shrink-0" />}
+                  </button>
+                );
+              })}
 
-      <div className="px-4 pb-3">
-        <div className="p-1 rounded-xl bg-muted/50 border border-border/60 grid grid-cols-4 gap-1">
-          {(
-            [
-              { id: 'all', label: 'All OS' },
-              { id: 'industrial', label: 'Industrial' },
-              { id: 'business', label: 'Business' },
-              { id: 'student', label: 'Student' }
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setWorkspaceMode(m.id)}
-              className={cn(
-                'py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-colors truncate',
-                workspaceMode === m.id
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+              <div className="pt-1.5 mt-1.5 border-t border-border/60">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('Workspaces');
+                    setIsSidebarOpen(false);
+                  }}
+                  className={cn(
+                    "w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors",
+                    activeTab === 'Workspaces' ? "bg-primary/10 text-primary" : "hover:bg-muted text-foreground"
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <LayoutGrid size={14} />
+                    Explore All Roles &amp; Tools
+                  </span>
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+
+              <div className="pt-1.5 mt-1.5 border-t border-border/60 space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-2 pt-0.5">Profiles</p>
+                {focusProfiles.map(profile => (
+                  <div
+                    key={profile.id}
+                    onClick={() => {
+                      if (activeProfileId !== profile.id) {
+                        setActiveProfileId(profile.id);
+                        window.location.reload();
+                      } else {
+                        setIsProfileModalOpen(true);
+                      }
+                    }}
+                    className={cn(
+                      "flex items-center gap-2.5 px-2 py-1.5 rounded-lg cursor-pointer transition-colors",
+                      activeProfileId === profile.id ? "bg-accent" : "hover:bg-muted"
+                    )}
+                  >
+                    <div className={cn("w-6 h-6 rounded-md overflow-hidden flex items-center justify-center text-white shrink-0", ACCENT_THEMES[profile.color || 'green']?.bg || 'bg-emerald-500')}>
+                      {profile.photo ? (
+                        <img src={profile.photo} className="w-full h-full object-cover" />
+                      ) : (
+                        profile.icon === 'User' ? <User size={12} /> : <GraduationCap size={12} />
+                      )}
+                    </div>
+                    <span className="text-xs font-semibold truncate flex-1">{profile.name}</span>
+                    {profile.id !== 'default' && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (window.confirm(`Delete "${profile.name}" and all its data? This is permanent.`)) {
+                            setFocusProfiles(prev => prev.filter(p => p.id !== profile.id));
+                            if (activeProfileId === profile.id) {
+                              setActiveProfileId('default');
+                              window.location.reload();
+                            }
+                          }
+                        }}
+                        className="w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors shrink-0"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    )}
+                    {activeProfileId === profile.id && <CheckCircle2 size={13} className="text-primary shrink-0" />}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const newId = 'profile_' + Date.now();
+                    setFocusProfiles(prev => [...prev, { id: newId, name: 'New Profile', icon: 'User', color: 'blue' }]);
+                    setActiveProfileId(newId);
+                    window.location.reload();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-xs font-semibold"
+                >
+                  <Plus size={13} />
+                  <span>Create Profile</span>
+                </button>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
 
-      <ScrollArea className="flex-1 px-4 min-h-0">
-        <div className="space-y-6">
-          <div>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Command Center</p>
-            <div className="space-y-1">
-              <SidebarLink icon={LayoutDashboard} label="Dashboard" active={activeTab === 'Dashboard'} onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={ListTodo} label="Tasks & Quests" active={activeTab === 'To Do List'} onClick={() => { setActiveTab('To Do List'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={CalendarIcon} label="Planner" active={activeTab === 'Academic Planner'} onClick={() => { setActiveTab('Academic Planner'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Mail} label="Inbox" active={activeTab === 'Inbox'} onClick={() => { setActiveTab('Inbox'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={mails.filter(m => !m.read).length || undefined} />
-            </div>
-          </div>
-
-          {workspaceMode !== 'student' && (
-            <div>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Enterprise ERP (12 Modules)</p>
-              <div className="space-y-1">
-                <SidebarLink icon={Briefcase} label="ONE Business OS" active={activeTab === 'ONE Business OS'} onClick={() => { setActiveTab('ONE Business OS'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Globe} label="Enterprise ERP Suite" active={activeTab === 'Enterprise ERP Suite'} onClick={() => { setActiveTab('Enterprise ERP Suite'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={12} />
-                <SidebarLink icon={Users} label="HR & Payroll" active={activeTab === 'HR & Payroll'} onClick={() => { setActiveTab('HR & Payroll'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={ShoppingCart} label="Sales & Quotations" active={activeTab === 'Sales & Quotations'} onClick={() => { setActiveTab('Sales & Quotations'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Truck} label="Purchase & Vendors" active={activeTab === 'Purchase & Vendors'} onClick={() => { setActiveTab('Purchase & Vendors'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Megaphone} label="Marketing & Campaigns" active={activeTab === 'Marketing & Campaigns'} onClick={() => { setActiveTab('Marketing & Campaigns'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={LifeBuoy} label="Support & Helpdesk" active={activeTab === 'Support & Helpdesk'} onClick={() => { setActiveTab('Support & Helpdesk'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={FileText} label="Document Management" active={activeTab === 'Document Management'} onClick={() => { setActiveTab('Document Management'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Lock} label="ERP Admin & RBAC" active={activeTab === 'ERP Admin & RBAC'} onClick={() => { setActiveTab('ERP Admin & RBAC'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+      <ScrollArea className="flex-1 px-3 min-h-0">
+        <div className="space-y-4 pb-3">
+          {activeWorkspace === 'student' && (
+            <>
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Core</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={LayoutDashboard} label="Dashboard" active={activeTab === 'Dashboard'} onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={CalendarIcon} label="Academic Planner" active={activeTab === 'Academic Planner'} onClick={() => { setActiveTab('Academic Planner'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Mail} label="Campus Inbox" active={activeTab === 'Inbox'} onClick={() => { setActiveTab('Inbox'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={mails.filter(m => !m.read).length || undefined} />
+                  <SidebarLink icon={ListTodo} label="Study Tasks" active={activeTab === 'To Do List'} onClick={() => { setActiveTab('To Do List'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
               </div>
-            </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Courses &amp; Study</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={BookOpen} label="Academic Tools" active={activeTab === 'Academic Tools'} onClick={() => { setActiveTab('Academic Tools'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={ClipboardList} label="Assignments" active={activeTab === 'Assignment Tracker'} onClick={() => { setActiveTab('Assignment Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={GraduationCap} label="Coursework" active={activeTab === 'My Courses'} onClick={() => { setActiveTab('My Courses'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Clock} label="Exam Tracker" active={activeTab === 'Exam Tracker'} onClick={() => { setActiveTab('Exam Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Brain} label="Flashcards" active={activeTab === 'Flashcards'} onClick={() => { setActiveTab('Flashcards'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Book} label="Lecture Notes" active={activeTab === 'Lecture Notes'} onClick={() => { setActiveTab('Lecture Notes'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Campus &amp; Career</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={TrendingUp} label="Career Hub" active={activeTab === 'Career Hub'} onClick={() => { setActiveTab('Career Hub'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Users} label="Collab Study" active={activeTab === 'Collab Study'} onClick={() => { setActiveTab('Collab Study'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={FileText} label="Shared Pad" active={activeTab === 'Shared Pad'} onClick={() => { setActiveTab('Shared Pad'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Wallet} label="Student Wallet" active={activeTab === 'Finance'} onClick={() => { setActiveTab('Finance'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+            </>
           )}
 
-          {workspaceMode !== 'student' && (
-            <div>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Industrial ERP &amp; Plant</p>
-              <div className="space-y-1">
-                <SidebarLink icon={Factory} label="Production & MES" active={activeTab === 'Production & MES'} onClick={() => { setActiveTab('Production & MES'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={workOrders.filter(w => w.status === 'In Production').length || undefined} />
-                <SidebarLink icon={Cpu} label="Plant & Machine OEE" active={activeTab === 'Plant & Machine OEE'} onClick={() => { setActiveTab('Plant & Machine OEE'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={machines.filter(m => m.status === 'Maintenance' || m.status === 'Fault').length || undefined} />
-                <SidebarLink icon={ShieldCheck} label="Quality Control" active={activeTab === 'Quality Control'} onClick={() => { setActiveTab('Quality Control'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Database} label="Scale & Bulk Engine" active={activeTab === 'Scale & Bulk Engine'} onClick={() => { setActiveTab('Scale & Bulk Engine'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+          {activeWorkspace === 'business' && (
+            <>
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Core</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={LayoutDashboard} label="Dashboard" active={activeTab === 'Dashboard'} onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Mail} label="Business Inbox" active={activeTab === 'Inbox'} onClick={() => { setActiveTab('Inbox'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={mails.filter(m => !m.read).length || undefined} />
+                  <SidebarLink icon={ListTodo} label="Operations Tasks" active={activeTab === 'To Do List'} onClick={() => { setActiveTab('To Do List'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={CalendarIcon} label="Schedule" active={activeTab === 'Academic Planner'} onClick={() => { setActiveTab('Academic Planner'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
               </div>
-            </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Clients &amp; Billing</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={ShieldCheck} label="Client Portal" active={activeTab === 'Client Portal'} onClick={() => { setActiveTab('Client Portal'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Building2} label="Clients & CRM" active={activeTab === 'Clients & CRM'} onClick={() => { setActiveTab('Clients & CRM'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Receipt} label="Invoices & Billing" active={activeTab === 'Invoices & Billing'} onClick={() => { setActiveTab('Invoices & Billing'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={invoices.filter(i => i.status === 'Overdue').length || undefined} />
+                  <SidebarLink icon={FolderGit2} label="Projects" active={activeTab === 'Projects'} onClick={() => { setActiveTab('Projects'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Operations</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={Wallet} label="Business Finance" active={activeTab === 'Finance'} onClick={() => { setActiveTab('Finance'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Package} label="Inventory & Stock" active={activeTab === 'Inventory & Assets'} onClick={() => { setActiveTab('Inventory & Assets'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={inventory.filter(i => i.quantity <= i.minStock).length || undefined} />
+                  <SidebarLink icon={ClipboardCheck} label="Team & SOPs" active={activeTab === 'Team & SOPs'} onClick={() => { setActiveTab('Team & SOPs'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+            </>
           )}
 
-          {workspaceMode !== 'student' && (
-            <div>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Business &amp; Operations</p>
-              <div className="space-y-1">
-                <SidebarLink icon={ShieldCheck} label="Client Portal" active={activeTab === 'Client Portal'} onClick={() => { setActiveTab('Client Portal'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Building2} label="Clients & CRM" active={activeTab === 'Clients & CRM'} onClick={() => { setActiveTab('Clients & CRM'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Receipt} label="Invoices & Billing" active={activeTab === 'Invoices & Billing'} onClick={() => { setActiveTab('Invoices & Billing'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={invoices.filter(i => i.status === 'Overdue').length || undefined} />
-                <SidebarLink icon={Package} label="Inventory & Assets" active={activeTab === 'Inventory & Assets'} onClick={() => { setActiveTab('Inventory & Assets'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={inventory.filter(i => i.quantity <= i.minStock).length || undefined} />
-                <SidebarLink icon={ClipboardCheck} label="Team & SOPs" active={activeTab === 'Team & SOPs'} onClick={() => { setActiveTab('Team & SOPs'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={FolderGit2} label="Projects" active={activeTab === 'Projects'} onClick={() => { setActiveTab('Projects'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+          {activeWorkspace === 'company' && (
+            <>
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Corporate Platform</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={LayoutDashboard} label="Executive Dashboard" active={activeTab === 'Dashboard'} onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Globe} label="12-Module ERP Suite" active={activeTab === 'Enterprise ERP Suite'} onClick={() => { setActiveTab('Enterprise ERP Suite'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={12} />
+                  <SidebarLink icon={Briefcase} label="ONE Business OS" active={activeTab === 'ONE Business OS'} onClick={() => { setActiveTab('ONE Business OS'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
               </div>
-            </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">ERP Departments</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={FileText} label="Document Vault (DMS)" active={activeTab === 'Document Management'} onClick={() => { setActiveTab('Document Management'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Lock} label="ERP Admin & RBAC" active={activeTab === 'ERP Admin & RBAC'} onClick={() => { setActiveTab('ERP Admin & RBAC'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Users} label="HR & Payroll" active={activeTab === 'HR & Payroll'} onClick={() => { setActiveTab('HR & Payroll'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Megaphone} label="Marketing" active={activeTab === 'Marketing & Campaigns'} onClick={() => { setActiveTab('Marketing & Campaigns'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Truck} label="Purchase & Vendors" active={activeTab === 'Purchase & Vendors'} onClick={() => { setActiveTab('Purchase & Vendors'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={ShoppingCart} label="Sales & Quotations" active={activeTab === 'Sales & Quotations'} onClick={() => { setActiveTab('Sales & Quotations'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={LifeBuoy} label="Support & Helpdesk" active={activeTab === 'Support & Helpdesk'} onClick={() => { setActiveTab('Support & Helpdesk'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Finance &amp; Analytics</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={Wallet} label="Corporate Finance" active={activeTab === 'Finance'} onClick={() => { setActiveTab('Finance'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Sparkles} label="Executive Analytics" active={activeTab === 'Insights'} onClick={() => { setActiveTab('Insights'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+            </>
           )}
 
-          {(workspaceMode === 'all' || workspaceMode === 'student') && (
-            <div>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Student &amp; Academic</p>
-              <div className="space-y-1">
-                <SidebarLink icon={GraduationCap} label="Coursework" active={activeTab === 'My Courses'} onClick={() => { setActiveTab('My Courses'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={ClipboardList} label="Assignments" active={activeTab === 'Assignment Tracker'} onClick={() => { setActiveTab('Assignment Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Brain} label="Flashcards" active={activeTab === 'Flashcards'} onClick={() => { setActiveTab('Flashcards'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={BookOpen} label="Academic Tools" active={activeTab === 'Academic Tools'} onClick={() => { setActiveTab('Academic Tools'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Users} label="Collab Study" active={activeTab === 'Collab Study'} onClick={() => { setActiveTab('Collab Study'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-                <SidebarLink icon={Book} label="Shared Pad" active={activeTab === 'Shared Pad'} onClick={() => { setActiveTab('Shared Pad'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+          {activeWorkspace === 'industrial' && (
+            <>
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Shop Floor &amp; MES</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={LayoutDashboard} label="Plant Dashboard" active={activeTab === 'Dashboard'} onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Cpu} label="Machine OEE" active={activeTab === 'Plant & Machine OEE'} onClick={() => { setActiveTab('Plant & Machine OEE'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={machines.filter(m => m.status === 'Maintenance' || m.status === 'Fault').length || undefined} />
+                  <SidebarLink icon={Factory} label="Production & MES" active={activeTab === 'Production & MES'} onClick={() => { setActiveTab('Production & MES'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={workOrders.filter(w => w.status === 'In Production').length || undefined} />
+                  <SidebarLink icon={ShieldCheck} label="Quality Control" active={activeTab === 'Quality Control'} onClick={() => { setActiveTab('Quality Control'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Database} label="Scale & Bulk Engine" active={activeTab === 'Scale & Bulk Engine'} onClick={() => { setActiveTab('Scale & Bulk Engine'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
               </div>
-            </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Plant Resources</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={ClipboardCheck} label="Operators & SOPs" active={activeTab === 'Team & SOPs'} onClick={() => { setActiveTab('Team & SOPs'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={CalendarIcon} label="Shift Schedule" active={activeTab === 'Academic Planner'} onClick={() => { setActiveTab('Academic Planner'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={ListTodo} label="Shift Tasks" active={activeTab === 'To Do List'} onClick={() => { setActiveTab('To Do List'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Package} label="Spare Parts Stock" active={activeTab === 'Inventory & Assets'} onClick={() => { setActiveTab('Inventory & Assets'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={inventory.filter(i => i.quantity <= i.minStock).length || undefined} />
+                  <SidebarLink icon={Truck} label="Suppliers & POs" active={activeTab === 'Purchase & Vendors'} onClick={() => { setActiveTab('Purchase & Vendors'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+            </>
           )}
 
-          <div>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Finance, Growth &amp; Notes</p>
-            <div className="space-y-1">
-              <SidebarLink icon={Wallet} label="Finance & Ledger" active={activeTab === 'Finance'} onClick={() => { setActiveTab('Finance'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Book} label="Notes & Docs" active={activeTab === 'Lecture Notes'} onClick={() => { setActiveTab('Lecture Notes'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Target} label="Habit Tracker" active={activeTab === 'Habit Tracker'} onClick={() => { setActiveTab('Habit Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={TrendingUp} label="Career Hub" active={activeTab === 'Career Hub'} onClick={() => { setActiveTab('Career Hub'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Leaf} label="Zen Center" active={activeTab === 'Zen Center'} onClick={() => { setActiveTab('Zen Center'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-              <SidebarLink icon={Sparkles} label="Intelligence" active={activeTab === 'Insights'} onClick={() => { setActiveTab('Insights'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-            </div>
-          </div>
+          {activeWorkspace === 'personal' && (
+            <>
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Daily Focus</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={LayoutDashboard} label="Personal Dashboard" active={activeTab === 'Dashboard'} onClick={() => { setActiveTab('Dashboard'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={CalendarIcon} label="Daily Planner" active={activeTab === 'Academic Planner'} onClick={() => { setActiveTab('Academic Planner'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Target} label="Habit Tracker" active={activeTab === 'Habit Tracker'} onClick={() => { setActiveTab('Habit Tracker'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={ListTodo} label="To Do List" active={activeTab === 'To Do List'} onClick={() => { setActiveTab('To Do List'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] px-4 mb-3">Mind &amp; Money</p>
+                <div className="space-y-1">
+                  <SidebarLink icon={Mail} label="Inbox" active={activeTab === 'Inbox'} onClick={() => { setActiveTab('Inbox'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} badge={mails.filter(m => !m.read).length || undefined} />
+                  <SidebarLink icon={Sparkles} label="Insights" active={activeTab === 'Insights'} onClick={() => { setActiveTab('Insights'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Book} label="Notes & Journal" active={activeTab === 'Lecture Notes'} onClick={() => { setActiveTab('Lecture Notes'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Wallet} label="Personal Finance" active={activeTab === 'Finance'} onClick={() => { setActiveTab('Finance'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                  <SidebarLink icon={Leaf} label="Zen Center" active={activeTab === 'Zen Center'} onClick={() => { setActiveTab('Zen Center'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </ScrollArea>
 
-      <div className="px-4 mt-auto pt-6 space-y-2">
-        <button
-          type="button"
-          onClick={() => {
-            setIsCrossPlatformModalOpen(true);
-            setIsSidebarOpen(false);
-          }}
-          className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-extrabold transition-all"
-        >
-          <span className="flex items-center gap-2">
-            <Download size={15} />
-            PC (.exe) / Mac / Mobile
-          </span>
-          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20">
-            Get App
-          </span>
-        </button>
+      <div className="px-3 mt-auto pt-3 border-t border-border space-y-1">
+        <SidebarLink
+          icon={Download}
+          label="Desktop & Mobile App"
+          active={false}
+          onClick={() => { setIsCrossPlatformModalOpen(true); setIsSidebarOpen(false); }}
+          theme={theme}
+          accentColor={appSettings.accentColor}
+        />
+        <SidebarLink
+          icon={SettingsIcon}
+          label="Settings"
+          active={activeTab === 'Settings'}
+          onClick={() => { setActiveTab('Settings'); setIsSidebarOpen(false); }}
+          theme={theme}
+          accentColor={appSettings.accentColor}
+        />
 
-        <SidebarLink icon={SettingsIcon} label="Settings" active={activeTab === 'Settings'} onClick={() => { setActiveTab('Settings'); setIsSidebarOpen(false); }} theme={theme} accentColor={appSettings.accentColor} />
-        
-        <div className="mt-4 p-4 rounded-2xl bg-muted/30 border border-border/50">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Weekly Goal</p>
-            <span className="text-xs font-bold">{weeklyProgress}%</span>
+        {(activeWorkspace === 'student' || activeWorkspace === 'personal') && (
+          <div className="mt-2 p-3 rounded-xl bg-muted/30 border border-border/50">
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Weekly Goal</p>
+              <span className="text-xs font-mono font-bold tabular-nums">{weeklyProgress}%</span>
+            </div>
+            <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${weeklyProgress}%` }}
+                className={cn("h-full", ACCENT_THEMES[appSettings.accentColor]?.bg || 'bg-emerald-500')}
+              />
+            </div>
           </div>
-          <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-            <motion.div 
-              initial={{ width: 0 }}
-              animate={{ width: `${weeklyProgress}%` }}
-              className={cn("h-full", ACCENT_THEMES[appSettings.accentColor]?.bg || 'bg-emerald-500')} 
-            />
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -1876,9 +2092,6 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
       "bg-background text-foreground"
     )}>
       <div className="absolute inset-0 bg-background z-0" />
-      <div className="absolute inset-0 noise-bg z-[1]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,var(--tw-gradient-from),transparent_50%)] from-primary/10 to-transparent z-0 pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,var(--tw-gradient-from),transparent_50%)] from-secondary/10 to-transparent z-0 pointer-events-none" />
       
       {systemAnnouncement && (
         <div className="absolute top-0 left-0 w-full bg-primary text-primary-foreground py-2 px-10 text-center text-sm font-medium z-[200] flex justify-center items-center shadow-lg group">
@@ -1905,7 +2118,7 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
             onMouseEnter={() => setIsSidebarHovered(true)}
             onMouseLeave={() => setIsSidebarHovered(false)}
             className={cn(
-              "hidden lg:flex h-full border-r border-border bg-card/50 backdrop-blur-xl flex-col shrink-0 transition-all duration-300 ease-in-out z-50 overflow-hidden",
+              "hidden lg:flex h-full border-r border-border bg-card flex-col shrink-0 transition-all duration-300 ease-in-out z-40 overflow-hidden",
               appSettings.autoHideToolbar 
                 ? (isSidebarHovered ? "w-72 opacity-100" : "w-12 opacity-50")
                 : "w-72 opacity-100"
@@ -1928,15 +2141,10 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
 
       {/* Main Content */}
       <main className={cn(
-        "flex-1 overflow-y-auto relative custom-scrollbar",
+        "flex-1 min-w-0 overflow-y-auto overflow-x-hidden relative z-10 custom-scrollbar",
         "pb-24 lg:pb-8",
         "p-4 md:p-8"
       )}>
-        {/* Background Glow */}
-        <div className={cn(
-          "absolute top-0 right-0 w-[800px] h-[800px] -mr-96 -mt-96 pointer-events-none opacity-20 bg-[radial-gradient(circle_at_center,var(--tw-gradient-from),transparent_60%)]",
-          ACCENT_THEMES[appSettings.accentColor]?.bg?.replace('bg-', 'from-') || 'from-emerald-500'
-        )} />
         
         {/* Header */}
         <div className="relative">
@@ -1946,21 +2154,21 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
               onMouseEnter={() => setIsHeaderHovered(true)}
             />
           )}
-          <header 
+          <header
             onMouseEnter={() => setIsHeaderHovered(true)}
             onMouseLeave={() => setIsHeaderHovered(false)}
             className={cn(
-              "flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-20 transition-all duration-500 ease-in-out",
+              "flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border/60 relative z-20 transition-all duration-300 ease-in-out",
               appSettings.autoHideHeader
-                ? (isHeaderHovered ? "opacity-100 translate-y-0 mb-12 h-auto" : "opacity-0 -translate-y-full mb-0 h-0 pointer-events-none")
-                : "mb-12"
+                ? (isHeaderHovered ? "opacity-100 translate-y-0 mb-6 h-auto" : "opacity-0 -translate-y-full mb-0 h-0 pointer-events-none")
+                : "mb-6"
             )}
           >
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 min-w-0">
               <Sheet open={isSidebarOpen} onOpenChange={setIsSidebarOpen}>
                 <SheetTrigger render={
-                  <Button variant="outline" size="icon" className="lg:hidden rounded-xl">
-                    <Menu size={20} />
+                  <Button variant="outline" size="icon" className="lg:hidden rounded-xl h-9 w-9 shrink-0">
+                    <Menu size={18} />
                   </Button>
                 } />
                 <SheetContent side="left" className="p-0 w-72 h-full flex flex-col">
@@ -1970,124 +2178,108 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
                   {SidebarContent()}
                 </SheetContent>
               </Sheet>
-            <div>
-              <h2 className="text-4xl font-black font-display tracking-tight flex items-center gap-3 drop-shadow-sm bg-clip-text text-transparent bg-gradient-to-br from-foreground to-foreground/70">
-                  {activeTab}
-              </h2>
-              <PomodoroEngine appSettings={appSettings} activeSubjectId={activeSubjectId} setStudySessions={setStudySessions} gainXP={gainXP} addNotification={addNotification} />
-            <HeaderClock />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-              <div className="flex items-center gap-3">
-                <form onSubmit={handleAICommand} className="relative hidden xl:block group">
-                  <div className={cn(
-                    "absolute inset-0 rounded-full blur-md opacity-0 group-focus-within:opacity-20 transition-opacity",
-                    ACCENT_THEMES[appSettings.accentColor]?.bg || 'bg-emerald-500'
-                  )} />
-                  <Bot className={cn(
-                    "absolute left-4 top-1/2 -translate-y-1/2 transition-colors",
-                    isAILoading ? "text-primary animate-pulse" : "text-muted-foreground"
-                  )} size={18} />
-                  <Input 
-                    placeholder="Ask AI or try voice..." 
-                    value={aiCommand}
-                    onChange={(e) => setAICommand(e.target.value)}
-                    disabled={isAILoading}
-                    className="w-96 pl-12 pr-12 h-11 rounded-full bg-card/50 backdrop-blur-sm border-border focus-visible:ring-primary/20"
-                  />
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={toggleVoiceAssistant}
-                      className={cn(
-                        "h-8 w-8 rounded-full hover:bg-primary/10 transition-all",
-                        isListening ? "text-primary bg-primary/20 animate-pulse" : "text-muted-foreground"
-                      )}
-                    >
-                      <Mic size={16} />
-                    </Button>
-                    {isAILoading ? (
-                      <Loader2 size={16} className="animate-spin text-primary" />
-                    ) : (
-                      <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
-                        <span className="text-xs">↵</span>
-                      </kbd>
-                    )}
-                  </div>
-                </form>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('Workspaces')}
+                    className="font-semibold hover:text-foreground transition-colors whitespace-nowrap"
+                  >
+                    {workspaceLabels[activeWorkspace]}
+                  </button>
+                  <span aria-hidden="true">/</span>
+                  <span className="text-foreground/80 font-medium truncate">{activeTab}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 mt-0.5">
+                  <h2 className="text-xl md:text-2xl font-bold font-display tracking-tight text-foreground truncate">
+                    {activeTab}
+                  </h2>
+                  <PomodoroEngine appSettings={appSettings} activeSubjectId={activeSubjectId} setStudySessions={setStudySessions} gainXP={gainXP} addNotification={addNotification} />
+                  <HeaderClock />
+                </div>
               </div>
+            </div>
 
-              <Button
-                variant="outline"
-                onClick={() => setIsCrossPlatformModalOpen(true)}
-                className="rounded-full border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 flex items-center gap-2 px-3.5 shadow-sm h-11 font-bold text-xs transition-transform active:scale-95"
-                title="Download & Install Focus Pro on Windows (.exe), macOS (.dmg), Android & iOS"
-              >
-                <Download size={15} />
-                <span className="hidden sm:inline">PC / Mac / Mobile App</span>
-              </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <form onSubmit={handleAICommand} className="relative hidden xl:block group">
+                <Bot className={cn(
+                  "absolute left-3 top-1/2 -translate-y-1/2 transition-colors",
+                  isAILoading ? "text-primary animate-pulse" : "text-muted-foreground"
+                )} size={15} />
+                <Input
+                  placeholder="Ask AI or run a command..."
+                  value={aiCommand}
+                  onChange={(e) => setAICommand(e.target.value)}
+                  disabled={isAILoading}
+                  className="w-72 pl-9 pr-14 h-9 rounded-xl bg-card border-border text-xs focus-visible:ring-primary/20"
+                />
+                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={toggleVoiceAssistant}
+                    className={cn(
+                      "h-6 w-6 rounded-lg hover:bg-primary/10 transition-all",
+                      isListening ? "text-primary bg-primary/20 animate-pulse" : "text-muted-foreground"
+                    )}
+                  >
+                    <Mic size={13} />
+                  </Button>
+                  {isAILoading && <Loader2 size={13} className="animate-spin text-primary" />}
+                </div>
+              </form>
 
               {isInstallable && !isInstalled && (
                 <Button
                   onClick={installPWA}
-                  className="rounded-full bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5 px-3.5 shadow-sm h-11 font-bold text-xs"
+                  className="rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5 px-3 h-9 font-semibold text-xs whitespace-nowrap"
                 >
-                  <Sparkles size={14} />
-                  <span>Install Now</span>
+                  <Sparkles size={13} />
+                  <span>Install</span>
                 </Button>
               )}
 
-              <Button 
-                onClick={() => setIsTaskModalOpen(true)}
-                className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hidden md:flex items-center gap-2 px-4 shadow-sm h-11 transition-transform active:scale-95 ml-1"
-              >
-                <Plus size={16} /> Quick Add
-              </Button>
-
-            <Separator orientation="vertical" className="h-8 hidden sm:block mx-2" />
-
-            <div 
-              onClick={() => setIsProfileModalOpen(true)}
-              className="flex items-center gap-3 pl-1 pr-3 py-1 rounded-full bg-card border border-border hover:border-primary/50 transition-all cursor-pointer group"
-            >
-              <div className="w-8 h-8 rounded-full overflow-hidden border border-border group-hover:border-primary/30 transition-colors">
-                <img 
-                  src={userProfile.photo} 
-                  alt="Profile" 
-                  className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <div className="hidden sm:flex flex-col items-start -space-y-0.5">
-                <span className="text-xs font-bold">{userProfile.name || 'Student'}</span>
-                <div className="flex items-center gap-1">
-                  {userProfile.isAdmin ? (
-                    <>
-                      <ShieldCheck size={10} className="text-indigo-500" />
-                      <span className="text-[9px] font-bold text-indigo-500">Admin Deck</span>
-                    </>
-                  ) : (
-                    <span className="text-[9px] font-semibold text-emerald-500">{userProfile.plan || 'Free Trial'}</span>
-                  )}
-                </div>
-              </div>
-            </div>
-            {userProfile.isAdmin && (
               <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsAdminDashboardOpen(true)}
-                className="h-9 rounded-full px-3.5 text-xs font-bold border-indigo-500/30 text-indigo-500 hover:bg-indigo-500/10 hidden md:flex items-center gap-1.5"
+                onClick={() => setIsTaskModalOpen(true)}
+                className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-1.5 px-3 sm:px-3.5 h-9 text-xs font-semibold whitespace-nowrap"
               >
-                <ShieldCheck size={14} /> Command Deck
+                <Plus size={14} /> <span className="hidden sm:inline">Quick Add</span>
               </Button>
-            )}
-          </div>
-        </header>
+
+              {userProfile.isAdmin && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsAdminDashboardOpen(true)}
+                  className="h-9 rounded-xl px-3 text-xs font-semibold border-indigo-500/30 text-indigo-500 hover:bg-indigo-500/10 hidden md:flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <ShieldCheck size={14} /> Admin
+                </Button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsProfileModalOpen(true)}
+                className="flex items-center gap-2 pl-1 pr-2.5 h-9 rounded-xl bg-card border border-border hover:border-primary/40 transition-colors cursor-pointer"
+              >
+                <div className="w-7 h-7 rounded-lg overflow-hidden border border-border shrink-0">
+                  <img
+                    src={userProfile.photo}
+                    alt="Profile"
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="hidden sm:flex flex-col items-start leading-none">
+                  <span className="text-xs font-semibold">{userProfile.name || 'Account'}</span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5">
+                    {userProfile.isAdmin ? 'Admin' : userProfile.plan || 'Pro'}
+                  </span>
+                </div>
+              </button>
+            </div>
+          </header>
       </div>
 
       <AnimatePresence mode="wait">
@@ -2101,7 +2293,12 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
       >
         
         <React.Suspense fallback={<div className="flex flex-col items-center justify-center h-full min-h-[60vh] animate-in fade-in duration-500"><div className="w-16 h-16 rounded-3xl bg-primary/20 flex items-center justify-center mb-6 shadow-2xl shadow-primary/20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div><span className="text-xs font-black text-muted-foreground uppercase tracking-[0.3em]">Loading Module</span></div>}>
-      {activeTab === 'Dashboard' ? (
+      {activeTab === 'Workspaces' ? (
+          <WorkspaceHub
+            activeWorkspace={activeWorkspace}
+            onSelectWorkspace={handleSwitchWorkspace}
+          />
+        ) : activeTab === 'Dashboard' ? (
           <Dashboard 
             updateTimerPreset={updateTimerPreset}
             setIsFocusModalOpen={setIsFocusModalOpen}
@@ -2148,8 +2345,8 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
             addNote={addNote}
             addStudySession={addStudySession}
             exams={exams}
-            workspaceMode={workspaceMode}
-            setWorkspaceMode={setWorkspaceMode}
+            workspaceMode={activeWorkspace}
+            setWorkspaceMode={(mode) => handleSwitchWorkspace(mode, 'Dashboard')}
             workOrders={workOrders}
             machines={machines}
             qaLogs={qaLogs}
@@ -2191,6 +2388,7 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
           />
         ) : activeTab === 'Enterprise ERP Suite' || activeTab === 'HR & Payroll' || activeTab === 'Sales & Quotations' || activeTab === 'Purchase & Vendors' || activeTab === 'Marketing & Campaigns' || activeTab === 'Support & Helpdesk' || activeTab === 'Document Management' || activeTab === 'ERP Admin & RBAC' ? (
           <EnterpriseERPSuite
+            showModuleTabs={activeTab === 'Enterprise ERP Suite'}
             initialModule={
               activeTab === 'HR & Payroll'
                 ? 'hr'
@@ -2227,6 +2425,7 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
           />
         ) : activeTab === 'Production & MES' || activeTab === 'Plant & Machine OEE' || activeTab === 'Quality Control' || activeTab === 'Scale & Bulk Engine' || activeTab === 'Clients & CRM' || activeTab === 'Invoices & Billing' || activeTab === 'Inventory & Assets' || activeTab === 'Team & SOPs' ? (
           <BusinessOperationsHub
+            scope={activeWorkspace === 'industrial' ? 'industrial' : 'business'}
             initialSection={
               activeTab === 'Production & MES'
                 ? 'production'
@@ -2471,7 +2670,56 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Person & Role Selection */}
+              <Card className="border-border bg-card/50 backdrop-blur-sm md:col-span-2">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                    <Users size={14} /> My Role &amp; Organized Workspace
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Select who you are so navigation, dashboard KPIs, search, and suggestions only show what fits your role.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    {(
+                      [
+                        { id: 'student', person: 'Student', sub: 'Courses & exams', icon: GraduationCap, badge: 'bg-emerald-600' },
+                        { id: 'business', person: 'Business Owner', sub: 'CRM & invoices', icon: Briefcase, badge: 'bg-blue-600' },
+                        { id: 'company', person: 'Company Leader', sub: '12-module ERP', icon: Building2, badge: 'bg-indigo-600' },
+                        { id: 'industrial', person: 'Plant Manager', sub: 'MES & OEE', icon: Factory, badge: 'bg-amber-600' },
+                        { id: 'personal', person: 'Individual', sub: 'Habits & notes', icon: User, badge: 'bg-violet-600' }
+                      ] as const
+                    ).map((role) => {
+                      const RoleIcon = role.icon;
+                      const isCurrent = activeWorkspace === role.id;
+                      return (
+                        <button
+                          key={role.id}
+                          type="button"
+                          onClick={() => handleSwitchWorkspace(role.id, 'Settings')}
+                          className={cn(
+                            'p-3 rounded-xl border text-left transition-all flex items-center gap-2.5',
+                            isCurrent
+                              ? 'border-primary bg-primary/10 shadow-sm'
+                              : 'border-border bg-background/60 hover:bg-muted'
+                          )}
+                        >
+                          <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0', role.badge)}>
+                            <RoleIcon size={15} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold truncate">{role.person}</p>
+                            <p className="text-[11px] text-muted-foreground truncate">{role.sub}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
               {/* Appearance */}
               <Card className="border-border bg-card/50 backdrop-blur-sm">
                 <CardHeader>
@@ -2853,25 +3101,6 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
 </AnimatePresence>
 </main>
 
-      {/* Global Quick-Add Button */}
-      <React.Suspense fallback={null}><QuickAddButton onAddTask={() => setIsTaskModalOpen(true)}
-        onAddEvent={() => {
-           const title = prompt("Event Name:");
-           if (title) {
-             const time = prompt("Time (HH:MM):", "12:00");
-             addCalendarEvent({ title, type: 'custom', date: new Date().toISOString().split('T')[0], time: time || undefined });
-             toast.success("Event added!");
-           }
-        }}
-        onAddThought={() => {
-           const thought = prompt("What's on your mind?");
-           if (thought) {
-             addBrainDump(thought);
-             toast.success("Thought captured in Zen Center!");
-           }
-        }}
-      /></React.Suspense>
-
       {/* Modals */}
       <React.Suspense fallback={null}><GradeModal 
         isOpen={isGradeModalOpen} 
@@ -2915,6 +3144,8 @@ function FocusApp({ currentUser, onLogout }: { currentUser: any; onLogout?: () =
       <React.Suspense fallback={null}><CommandPalette isOpen={isCommandPaletteOpen}
         setIsOpen={setIsCommandPaletteOpen}
         setActiveTab={setActiveTab}
+        activeWorkspace={activeWorkspace}
+        onSwitchWorkspace={handleSwitchWorkspace}
         setIsTaskModalOpen={setIsTaskModalOpen}
         setIsFocusModalOpen={setIsFocusModalOpen}
         tasks={tasks}

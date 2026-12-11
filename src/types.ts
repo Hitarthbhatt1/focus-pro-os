@@ -2,7 +2,7 @@ export type TaskStatus = 'Not started' | 'In progress' | 'Urgent' | 'Completed';
 
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
-export type WorkspaceMode = 'all' | 'industrial' | 'business' | 'student';
+export type WorkspaceMode = 'student' | 'business' | 'company' | 'industrial' | 'personal';
 
 export type DefaultTaskCategory =
   | 'Personal'
